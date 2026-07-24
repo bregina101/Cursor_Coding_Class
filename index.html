@@ -34,6 +34,20 @@
         </a>
 
         <div class="header-meta">
+          <label class="theme-switcher" for="theme-select">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M12 3a9 9 0 1 0 0 18h1.4a1.6 1.6 0 0 0 .5-3.1 1.6 1.6 0 0 1 .5-3.1H17a4 4 0 0 0 4-4A7.8 7.8 0 0 0 12 3Z" />
+              <circle cx="7.5" cy="10" r=".7" />
+              <circle cx="10" cy="6.8" r=".7" />
+              <circle cx="14.2" cy="6.8" r=".7" />
+            </svg>
+            <span class="sr-only">Choose a visual theme</span>
+            <select id="theme-select" aria-label="Visual theme">
+              <option value="cyberpunk">Cyberpunk Dark</option>
+              <option value="retro">Retro 8-Bit</option>
+              <option value="pastel">Pastel Anime</option>
+            </select>
+          </label>
           <div class="streak" title="Current study streak">
             <span aria-hidden="true">◆</span>
             <strong id="streak-count">7</strong>

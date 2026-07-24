@@ -16,6 +16,7 @@ const currentRank = document.querySelector("#current-rank");
 const totalXpEarned = document.querySelector("#total-xp-earned");
 const questsDone = document.querySelector("#quests-done");
 const toast = document.querySelector("#toast");
+const themeSelect = document.querySelector("#theme-select");
 
 const timerDisplay = document.querySelector("#timer-display");
 const timerLabel = document.querySelector("#timer-label");
@@ -29,6 +30,7 @@ const sessionsCount = document.querySelector("#sessions-count");
 const TIMER_CIRCUMFERENCE = 2 * Math.PI * 104;
 const XP_PER_LEVEL = 100;
 const STORAGE_KEY = "studyQuestState";
+const THEME_STORAGE_KEY = "studyQuestTheme";
 const STORAGE_VERSION = 2;
 const DIFFICULTIES = {
   easy: { label: "Easy", xp: 10 },
@@ -60,6 +62,31 @@ function showToast(message) {
   window.clearTimeout(toastTimeout);
   toastTimeout = window.setTimeout(() => toast.classList.remove("show"), 2200);
 }
+
+function applyTheme(theme, persist = true) {
+  const themes = ["cyberpunk", "retro", "pastel"];
+  const selectedTheme = themes.includes(theme) ? theme : "cyberpunk";
+  document.body.dataset.theme = selectedTheme;
+  themeSelect.value = selectedTheme;
+
+  if (persist) {
+    try {
+      localStorage.setItem(THEME_STORAGE_KEY, selectedTheme);
+    } catch {
+      // The palette still applies when storage is unavailable.
+    }
+  }
+}
+
+function loadTheme() {
+  try {
+    applyTheme(localStorage.getItem(THEME_STORAGE_KEY) || "cyberpunk", false);
+  } catch {
+    applyTheme("cyberpunk", false);
+  }
+}
+
+themeSelect.addEventListener("change", () => applyTheme(themeSelect.value));
 
 function saveState() {
   const quests = [...questList.querySelectorAll(".quest-item")].map((item) => ({
@@ -186,6 +213,7 @@ function addXp(amount) {
   updateProgress();
 
   if (state.level > previousLevel) {
+    playLevelUpSound();
     showLevelUpCelebration(state.level);
   }
 }
@@ -299,6 +327,7 @@ questForm.addEventListener("submit", (event) => {
   questInput.focus();
   updateQuestStats();
   saveState();
+  playAddQuestSound();
   showToast(`${DIFFICULTIES[difficulty].label} quest added · ${DIFFICULTIES[difficulty].xp} XP`);
 });
 
@@ -318,6 +347,7 @@ questList.addEventListener("click", (event) => {
 
     if (wasCompleted) {
       state.totalQuests += 1;
+      playQuestCompleteSound();
       addXp(xp);
       playQuestCompleteEffect(item);
       showToast(`Quest complete! +${xp} XP`);
@@ -379,24 +409,18 @@ function getChimeContext() {
   return chimeContext;
 }
 
-function playChime() {
+function playSound(notes, { type = "sine", volume = 0.16 } = {}) {
   try {
     const context = getChimeContext();
     if (!context) return;
 
-    const notes = [
-      { frequency: 523.25, start: 0, duration: 0.2 },
-      { frequency: 659.25, start: 0.18, duration: 0.2 },
-      { frequency: 783.99, start: 0.36, duration: 0.42 },
-    ];
-
     notes.forEach(({ frequency, start, duration }) => {
       const oscillator = context.createOscillator();
       const gain = context.createGain();
-      oscillator.type = "sine";
+      oscillator.type = type;
       oscillator.frequency.value = frequency;
       gain.gain.setValueAtTime(0.0001, context.currentTime + start);
-      gain.gain.exponentialRampToValueAtTime(0.18, context.currentTime + start + 0.02);
+      gain.gain.exponentialRampToValueAtTime(volume, context.currentTime + start + 0.02);
       gain.gain.exponentialRampToValueAtTime(0.0001, context.currentTime + start + duration);
       oscillator.connect(gain);
       gain.connect(context.destination);
@@ -406,6 +430,52 @@ function playChime() {
   } catch {
     // Audio can be blocked by browser autoplay policies; the visual alert still appears.
   }
+}
+
+function playAddQuestSound() {
+  playSound(
+    [
+      { frequency: 440, start: 0, duration: 0.08 },
+      { frequency: 659.25, start: 0.07, duration: 0.12 },
+    ],
+    { type: "square", volume: 0.07 },
+  );
+}
+
+function playQuestCompleteSound() {
+  playSound(
+    [
+      { frequency: 523.25, start: 0, duration: 0.16 },
+      { frequency: 659.25, start: 0.12, duration: 0.16 },
+      { frequency: 783.99, start: 0.24, duration: 0.18 },
+      { frequency: 1046.5, start: 0.38, duration: 0.36 },
+    ],
+    { type: "triangle", volume: 0.13 },
+  );
+}
+
+function playLevelUpSound() {
+  playSound(
+    [
+      { frequency: 392, start: 0.48, duration: 0.18 },
+      { frequency: 523.25, start: 0.6, duration: 0.18 },
+      { frequency: 659.25, start: 0.72, duration: 0.2 },
+      { frequency: 783.99, start: 0.86, duration: 0.22 },
+      { frequency: 1046.5, start: 1.02, duration: 0.5 },
+    ],
+    { type: "sine", volume: 0.18 },
+  );
+}
+
+function playChime() {
+  playSound(
+    [
+      { frequency: 523.25, start: 0, duration: 0.2 },
+      { frequency: 659.25, start: 0.18, duration: 0.2 },
+      { frequency: 783.99, start: 0.36, duration: 0.42 },
+    ],
+    { type: "sine", volume: 0.18 },
+  );
 }
 
 function showFocusCompleteNotification() {
@@ -523,6 +593,7 @@ document.querySelector(".eyebrow").textContent = new Intl.DateTimeFormat("en-US"
   day: "numeric",
 }).format(new Date());
 
+loadTheme();
 loadState();
 updateQuestStats();
 updateProgress();
