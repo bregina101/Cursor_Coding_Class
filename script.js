@@ -1,5 +1,6 @@
 const questForm = document.querySelector("#quest-form");
 const questInput = document.querySelector("#quest-input");
+const questDifficulty = document.querySelector("#quest-difficulty");
 const questList = document.querySelector("#quest-list");
 const questCount = document.querySelector("#quest-count");
 const dailyComplete = document.querySelector("#daily-complete");
@@ -25,6 +26,11 @@ const sessionsCount = document.querySelector("#sessions-count");
 const TIMER_CIRCUMFERENCE = 2 * Math.PI * 104;
 const XP_TARGET = 1000;
 const STORAGE_KEY = "studyQuestState";
+const DIFFICULTIES = {
+  easy: { label: "Easy", xp: 10 },
+  medium: { label: "Medium", xp: 25 },
+  hard: { label: "Hard", xp: 50 },
+};
 
 let state = {
   xp: 740,
@@ -54,7 +60,7 @@ function saveState() {
   const quests = [...questList.querySelectorAll(".quest-item")].map((item) => ({
     title: item.querySelector(".quest-copy strong").textContent,
     detail: item.querySelector(".quest-copy span").textContent,
-    xp: Number(item.dataset.xp),
+    difficulty: item.dataset.difficulty,
     completed: item.classList.contains("completed"),
   }));
 
@@ -81,12 +87,18 @@ function updateProgress() {
 function addXp(amount) {
   state.xp += amount;
 
-  if (state.xp >= XP_TARGET) {
+  while (state.xp >= XP_TARGET) {
     state.xp -= XP_TARGET;
     state.level += 1;
     showToast(`Level up! You reached Level ${state.level}.`);
   }
 
+  while (state.xp < 0 && state.level > 1) {
+    state.level -= 1;
+    state.xp += XP_TARGET;
+  }
+
+  state.xp = Math.max(0, state.xp);
   updateProgress();
 }
 
@@ -98,10 +110,19 @@ function updateQuestStats() {
   dailyTotal.textContent = quests.length;
 }
 
-function createQuestElement({ title, detail = "Personal quest · Just added", xp = 20, completed = false }) {
+function inferDifficulty(xp) {
+  if (Number(xp) >= DIFFICULTIES.hard.xp) return "hard";
+  if (Number(xp) >= DIFFICULTIES.medium.xp) return "medium";
+  return "easy";
+}
+
+function createQuestElement({ title, detail, difficulty, xp, completed = false }) {
+  const difficultyKey = DIFFICULTIES[difficulty] ? difficulty : inferDifficulty(xp);
+  const difficultyData = DIFFICULTIES[difficultyKey];
   const item = document.createElement("li");
   item.className = `quest-item${completed ? " completed" : ""}`;
-  item.dataset.xp = xp;
+  item.dataset.xp = difficultyData.xp;
+  item.dataset.difficulty = difficultyKey;
 
   const checkButton = document.createElement("button");
   checkButton.className = "quest-check";
@@ -115,21 +136,41 @@ function createQuestElement({ title, detail = "Personal quest · Just added", xp
   const questTitle = document.createElement("strong");
   questTitle.textContent = title;
   const questDetail = document.createElement("span");
-  questDetail.textContent = detail;
+  questDetail.textContent = detail || `${difficultyData.label} quest · ${difficultyData.xp} XP reward`;
   copy.append(questTitle, questDetail);
 
   const reward = document.createElement("span");
   reward.className = "xp-reward";
-  reward.textContent = `+${xp} XP`;
+  reward.textContent = `+${difficultyData.xp} XP`;
 
   const deleteButton = document.createElement("button");
   deleteButton.className = "delete-quest";
   deleteButton.type = "button";
   deleteButton.setAttribute("aria-label", `Delete ${title}`);
+  deleteButton.hidden = !completed;
   deleteButton.textContent = "×";
 
   item.append(checkButton, copy, reward, deleteButton);
   return item;
+}
+
+function playQuestCompleteEffect(item) {
+  item.querySelectorAll(".quest-particle").forEach((particle) => particle.remove());
+  item.classList.remove("completion-flash");
+  void item.offsetWidth;
+  item.classList.add("completion-flash");
+
+  for (let index = 0; index < 8; index += 1) {
+    const particle = document.createElement("span");
+    particle.className = "quest-particle";
+    particle.setAttribute("aria-hidden", "true");
+    particle.style.setProperty("--angle", `${index * 45}deg`);
+    particle.style.setProperty("--distance", `${24 + Math.random() * 18}px`);
+    item.append(particle);
+    particle.addEventListener("animationend", () => particle.remove(), { once: true });
+  }
+
+  window.setTimeout(() => item.classList.remove("completion-flash"), 700);
 }
 
 function loadState() {
@@ -157,11 +198,14 @@ questForm.addEventListener("submit", (event) => {
   const title = questInput.value.trim();
   if (!title) return;
 
-  questList.append(createQuestElement({ title }));
+  const difficulty = questDifficulty.value;
+  questList.append(createQuestElement({ title, difficulty }));
   questInput.value = "";
+  questDifficulty.value = "medium";
+  questInput.focus();
   updateQuestStats();
   saveState();
-  showToast("New quest added to your log.");
+  showToast(`${DIFFICULTIES[difficulty].label} quest added · ${DIFFICULTIES[difficulty].xp} XP`);
 });
 
 questList.addEventListener("click", (event) => {
@@ -173,17 +217,19 @@ questList.addEventListener("click", (event) => {
     const xp = Number(item.dataset.xp);
     const title = item.querySelector(".quest-copy strong").textContent;
     const button = item.querySelector(".quest-check");
+    const deleteButton = item.querySelector(".delete-quest");
 
     button.setAttribute("aria-label", `Mark ${title} ${wasCompleted ? "incomplete" : "complete"}`);
+    deleteButton.hidden = !wasCompleted;
 
     if (wasCompleted) {
       state.totalQuests += 1;
       addXp(xp);
+      playQuestCompleteEffect(item);
       showToast(`Quest complete! +${xp} XP`);
     } else {
       state.totalQuests = Math.max(0, state.totalQuests - 1);
-      state.xp = Math.max(0, state.xp - xp);
-      updateProgress();
+      addXp(-xp);
     }
 
     updateQuestStats();
@@ -191,6 +237,7 @@ questList.addEventListener("click", (event) => {
   }
 
   if (event.target.closest(".delete-quest")) {
+    if (!item.classList.contains("completed")) return;
     item.style.opacity = "0";
     item.style.transform = "translateX(12px)";
     window.setTimeout(() => {

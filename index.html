@@ -82,19 +82,26 @@
                 id="quest-input"
                 type="text"
                 maxlength="80"
-                placeholder="Add a new quest..."
+                placeholder="e.g. Finish Math Homework"
                 autocomplete="off"
                 required
               />
-              <button type="submit" aria-label="Add quest">
+              <label class="sr-only" for="quest-difficulty">Quest difficulty</label>
+              <select id="quest-difficulty" aria-label="Quest difficulty">
+                <option value="easy">Easy · 10 XP</option>
+                <option value="medium" selected>Medium · 25 XP</option>
+                <option value="hard">Hard · 50 XP</option>
+              </select>
+              <button type="submit">
                 <svg viewBox="0 0 24 24" aria-hidden="true">
                   <path d="M12 5v14M5 12h14" />
                 </svg>
+                <span>Add Quest</span>
               </button>
             </form>
 
             <ul class="quest-list" id="quest-list" aria-live="polite">
-              <li class="quest-item completed" data-xp="25">
+              <li class="quest-item completed" data-xp="25" data-difficulty="medium">
                 <button class="quest-check" type="button" aria-label="Mark Review lecture notes incomplete">
                   <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 4 4L19 6" /></svg>
                 </button>
@@ -105,7 +112,7 @@
                 <span class="xp-reward">+25 XP</span>
                 <button class="delete-quest" type="button" aria-label="Delete Review lecture notes">×</button>
               </li>
-              <li class="quest-item completed" data-xp="40">
+              <li class="quest-item completed" data-xp="50" data-difficulty="hard">
                 <button class="quest-check" type="button" aria-label="Mark Complete practice set incomplete">
                   <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 4 4L19 6" /></svg>
                 </button>
@@ -113,10 +120,10 @@
                   <strong>Complete practice set</strong>
                   <span>Calculus · 10 problems</span>
                 </div>
-                <span class="xp-reward">+40 XP</span>
+                <span class="xp-reward">+50 XP</span>
                 <button class="delete-quest" type="button" aria-label="Delete Complete practice set">×</button>
               </li>
-              <li class="quest-item" data-xp="30">
+              <li class="quest-item" data-xp="25" data-difficulty="medium">
                 <button class="quest-check" type="button" aria-label="Mark Draft essay outline complete">
                   <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 4 4L19 6" /></svg>
                 </button>
@@ -124,10 +131,10 @@
                   <strong>Draft essay outline</strong>
                   <span>Literature · Due tomorrow</span>
                 </div>
-                <span class="xp-reward">+30 XP</span>
-                <button class="delete-quest" type="button" aria-label="Delete Draft essay outline">×</button>
+                <span class="xp-reward">+25 XP</span>
+                <button class="delete-quest" type="button" aria-label="Delete Draft essay outline" hidden>×</button>
               </li>
-              <li class="quest-item" data-xp="20">
+              <li class="quest-item" data-xp="10" data-difficulty="easy">
                 <button class="quest-check" type="button" aria-label="Mark Study vocabulary complete">
                   <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 4 4L19 6" /></svg>
                 </button>
@@ -135,8 +142,8 @@
                   <strong>Study vocabulary</strong>
                   <span>Spanish · 25 words</span>
                 </div>
-                <span class="xp-reward">+20 XP</span>
-                <button class="delete-quest" type="button" aria-label="Delete Study vocabulary">×</button>
+                <span class="xp-reward">+10 XP</span>
+                <button class="delete-quest" type="button" aria-label="Delete Study vocabulary" hidden>×</button>
               </li>
             </ul>
           </section>

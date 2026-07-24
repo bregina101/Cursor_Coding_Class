@@ -343,12 +343,14 @@ a {
 }
 
 .add-quest {
-  display: flex;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
   gap: 9px;
   margin: 24px 0 14px;
 }
 
-.add-quest input {
+.add-quest input,
+.add-quest select {
   width: 100%;
   min-width: 0;
   height: 45px;
@@ -362,19 +364,31 @@ a {
   transition: border-color 0.2s, box-shadow 0.2s;
 }
 
+.add-quest select {
+  width: 130px;
+  padding: 0 30px 0 12px;
+  color: #b9bfd0;
+  color-scheme: dark;
+  cursor: pointer;
+}
+
 .add-quest input::placeholder {
   color: #5f6678;
 }
 
-.add-quest input:focus {
+.add-quest input:focus,
+.add-quest select:focus {
   border-color: rgba(46, 233, 209, 0.5);
   box-shadow: 0 0 0 3px rgba(46, 233, 209, 0.08);
 }
 
 .add-quest button {
-  display: grid;
-  width: 45px;
+  display: flex;
+  width: auto;
   flex: 0 0 auto;
+  align-items: center;
+  gap: 7px;
+  padding: 0 14px;
   place-items: center;
   border: 0;
   border-radius: 11px;
@@ -383,6 +397,12 @@ a {
   box-shadow: 0 0 20px rgba(46, 233, 209, 0.15);
   cursor: pointer;
   transition: transform 0.2s, box-shadow 0.2s;
+}
+
+.add-quest button span {
+  font-size: 10px;
+  font-weight: 700;
+  white-space: nowrap;
 }
 
 .add-quest button:hover {
@@ -416,6 +436,51 @@ a {
   border-color: rgba(255, 255, 255, 0.11);
   background: rgba(255, 255, 255, 0.03);
   transform: translateX(2px);
+}
+
+.quest-item.completion-flash {
+  animation: quest-complete-flash 0.65s ease-out;
+}
+
+.quest-particle {
+  position: absolute;
+  top: 50%;
+  left: 27px;
+  z-index: 2;
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: var(--cyan);
+  box-shadow: 0 0 8px var(--cyan);
+  pointer-events: none;
+  animation: quest-particle-burst 0.6s ease-out forwards;
+}
+
+@keyframes quest-complete-flash {
+  0% {
+    border-color: rgba(46, 233, 209, 0.08);
+    background: rgba(255, 255, 255, 0.018);
+  }
+  35% {
+    border-color: rgba(46, 233, 209, 0.65);
+    background: rgba(46, 233, 209, 0.12);
+    box-shadow: 0 0 24px rgba(46, 233, 209, 0.16);
+  }
+  100% {
+    border-color: rgba(255, 255, 255, 0.06);
+    background: rgba(255, 255, 255, 0.018);
+  }
+}
+
+@keyframes quest-particle-burst {
+  from {
+    opacity: 1;
+    transform: translate(-50%, -50%) rotate(var(--angle)) translateX(2px) scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: translate(-50%, -50%) rotate(var(--angle)) translateX(var(--distance)) scale(0);
+  }
 }
 
 .quest-check {
@@ -495,7 +560,12 @@ a {
   transition: color 0.2s;
 }
 
-.quest-item:hover .delete-quest,
+.delete-quest[hidden] {
+  display: none;
+}
+
+.quest-item.completed:hover .delete-quest,
+.quest-item.completed .delete-quest,
 .delete-quest:focus {
   color: var(--muted);
 }
@@ -942,6 +1012,18 @@ footer p {
   .panel {
     padding: 19px;
     border-radius: 16px;
+  }
+
+  .add-quest {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .add-quest input {
+    grid-column: 1 / -1;
+  }
+
+  .add-quest select {
+    width: 100%;
   }
 
   .quest-item {
