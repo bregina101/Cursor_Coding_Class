@@ -1,0 +1,262 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta
+      name="description"
+      content="Study Quest is a gamified study companion for focused, rewarding work sessions."
+    />
+    <title>Study Quest — Gamified Study Companion</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="style.css" />
+    <script src="script.js" defer></script>
+  </head>
+  <body>
+    <div class="ambient ambient-one" aria-hidden="true"></div>
+    <div class="ambient ambient-two" aria-hidden="true"></div>
+
+    <div class="app-shell">
+      <header class="topbar">
+        <a class="brand" href="#" aria-label="Study Quest home">
+          <span class="brand-mark" aria-hidden="true">
+            <svg viewBox="0 0 32 32" role="img">
+              <path d="M16 3 28 8v8c0 7.5-5.1 11.2-12 14C9.1 27.2 4 23.5 4 16V8l12-5Z" />
+              <path d="m11 16 3 3 7-8" />
+            </svg>
+          </span>
+          <span>Study <strong>Quest</strong></span>
+        </a>
+
+        <div class="header-meta">
+          <div class="streak" title="Current study streak">
+            <span aria-hidden="true">◆</span>
+            <strong id="streak-count">7</strong>
+            <span>day streak</span>
+          </div>
+          <button class="avatar" type="button" aria-label="Open player profile">MK</button>
+        </div>
+      </header>
+
+      <main>
+        <section class="hero" aria-labelledby="welcome-title">
+          <div>
+            <p class="eyebrow">Friday, July 24</p>
+            <h1 id="welcome-title">Ready for your next <span>quest?</span></h1>
+            <p>Build momentum, defeat distractions, and level up one session at a time.</p>
+          </div>
+          <div class="daily-status">
+            <span class="status-icon" aria-hidden="true">✦</span>
+            <div>
+              <span>Daily goal</span>
+              <strong><span id="daily-complete">2</span> / <span id="daily-total">4</span> quests</strong>
+            </div>
+          </div>
+        </section>
+
+        <div class="dashboard">
+          <section class="panel quest-panel" aria-labelledby="quest-title">
+            <div class="panel-heading">
+              <div class="heading-group">
+                <span class="section-icon cyan" aria-hidden="true">
+                  <svg viewBox="0 0 24 24">
+                    <path d="M9 5h10M9 12h10M9 19h10M4 5h.01M4 12h.01M4 19h.01" />
+                  </svg>
+                </span>
+                <div>
+                  <p>Today's missions</p>
+                  <h2 id="quest-title">Quest Log</h2>
+                </div>
+              </div>
+              <span class="quest-count" id="quest-count">2 / 4</span>
+            </div>
+
+            <form class="add-quest" id="quest-form">
+              <label class="sr-only" for="quest-input">Add a new quest</label>
+              <input
+                id="quest-input"
+                type="text"
+                maxlength="80"
+                placeholder="Add a new quest..."
+                autocomplete="off"
+                required
+              />
+              <button type="submit" aria-label="Add quest">
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="M12 5v14M5 12h14" />
+                </svg>
+              </button>
+            </form>
+
+            <ul class="quest-list" id="quest-list" aria-live="polite">
+              <li class="quest-item completed" data-xp="25">
+                <button class="quest-check" type="button" aria-label="Mark Review lecture notes incomplete">
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 4 4L19 6" /></svg>
+                </button>
+                <div class="quest-copy">
+                  <strong>Review lecture notes</strong>
+                  <span>History · Chapter 8</span>
+                </div>
+                <span class="xp-reward">+25 XP</span>
+                <button class="delete-quest" type="button" aria-label="Delete Review lecture notes">×</button>
+              </li>
+              <li class="quest-item completed" data-xp="40">
+                <button class="quest-check" type="button" aria-label="Mark Complete practice set incomplete">
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 4 4L19 6" /></svg>
+                </button>
+                <div class="quest-copy">
+                  <strong>Complete practice set</strong>
+                  <span>Calculus · 10 problems</span>
+                </div>
+                <span class="xp-reward">+40 XP</span>
+                <button class="delete-quest" type="button" aria-label="Delete Complete practice set">×</button>
+              </li>
+              <li class="quest-item" data-xp="30">
+                <button class="quest-check" type="button" aria-label="Mark Draft essay outline complete">
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 4 4L19 6" /></svg>
+                </button>
+                <div class="quest-copy">
+                  <strong>Draft essay outline</strong>
+                  <span>Literature · Due tomorrow</span>
+                </div>
+                <span class="xp-reward">+30 XP</span>
+                <button class="delete-quest" type="button" aria-label="Delete Draft essay outline">×</button>
+              </li>
+              <li class="quest-item" data-xp="20">
+                <button class="quest-check" type="button" aria-label="Mark Study vocabulary complete">
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 4 4L19 6" /></svg>
+                </button>
+                <div class="quest-copy">
+                  <strong>Study vocabulary</strong>
+                  <span>Spanish · 25 words</span>
+                </div>
+                <span class="xp-reward">+20 XP</span>
+                <button class="delete-quest" type="button" aria-label="Delete Study vocabulary">×</button>
+              </li>
+            </ul>
+          </section>
+
+          <section class="panel timer-panel" aria-labelledby="timer-title">
+            <div class="panel-heading">
+              <div class="heading-group">
+                <span class="section-icon violet" aria-hidden="true">
+                  <svg viewBox="0 0 24 24">
+                    <circle cx="12" cy="13" r="8" />
+                    <path d="M12 9v4l3 2M9 2h6" />
+                  </svg>
+                </span>
+                <div>
+                  <p>Focus mode</p>
+                  <h2 id="timer-title">Pomodoro</h2>
+                </div>
+              </div>
+              <button class="icon-button" id="reset-timer" type="button" aria-label="Reset timer" title="Reset timer">
+                <svg viewBox="0 0 24 24"><path d="M20 7v5h-5M4 17v-5h5M6.1 9a7 7 0 0 1 11.5-2.6L20 9M4 15l2.4 2.6A7 7 0 0 0 17.9 15" /></svg>
+              </button>
+            </div>
+
+            <div class="mode-switch" role="group" aria-label="Timer mode">
+              <button class="mode active" type="button" data-minutes="25">Focus</button>
+              <button class="mode" type="button" data-minutes="5">Short Break</button>
+              <button class="mode" type="button" data-minutes="15">Long Break</button>
+            </div>
+
+            <div class="timer-wrap">
+              <svg class="timer-ring" viewBox="0 0 240 240" aria-hidden="true">
+                <circle class="ring-track" cx="120" cy="120" r="104" />
+                <circle class="ring-progress" id="timer-progress" cx="120" cy="120" r="104" />
+              </svg>
+              <div class="timer-display">
+                <span id="timer-label">Focus session</span>
+                <strong id="timer-display" role="timer" aria-live="off">25:00</strong>
+                <small>Stay in the zone</small>
+              </div>
+            </div>
+
+            <button class="primary-button" id="timer-toggle" type="button">
+              <svg class="play-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m8 5 11 7-11 7V5Z" /></svg>
+              <svg class="pause-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5v14M15 5v14" /></svg>
+              <span>Start Focus</span>
+            </button>
+            <p class="sessions"><span id="sessions-count">3</span> sessions completed today</p>
+          </section>
+
+          <section class="panel progress-panel" aria-labelledby="progress-title">
+            <div class="panel-heading progress-heading">
+              <div class="heading-group">
+                <span class="section-icon amber" aria-hidden="true">
+                  <svg viewBox="0 0 24 24">
+                    <path d="m12 3 2.7 5.5 6.1.9-4.4 4.3 1 6.1-5.4-2.9-5.4 2.9 1-6.1-4.4-4.3 6.1-.9L12 3Z" />
+                  </svg>
+                </span>
+                <div>
+                  <p>Your journey</p>
+                  <h2 id="progress-title">Level & XP</h2>
+                </div>
+              </div>
+              <div class="level-badge"><span>LVL</span><strong id="level-number">8</strong></div>
+            </div>
+
+            <div class="level-copy">
+              <div>
+                <span>Current rank</span>
+                <strong>Focused Scholar</strong>
+              </div>
+              <div class="xp-numbers">
+                <strong id="current-xp">740</strong><span> / <span id="target-xp">1000</span> XP</span>
+              </div>
+            </div>
+            <div class="xp-track" role="progressbar" aria-label="Experience progress" aria-valuemin="0" aria-valuemax="1000" aria-valuenow="740">
+              <div class="xp-fill" id="xp-fill"></div>
+              <span class="xp-spark" id="xp-spark" aria-hidden="true"></span>
+            </div>
+            <div class="xp-footer">
+              <span><strong id="xp-remaining">260 XP</strong> to Level 9</span>
+              <span>74%</span>
+            </div>
+
+            <div class="stats-grid">
+              <article>
+                <span class="stat-icon">⌁</span>
+                <strong id="focus-hours">6.5h</strong>
+                <small>Focus time</small>
+              </article>
+              <article>
+                <span class="stat-icon">✓</span>
+                <strong id="quests-done">18</strong>
+                <small>Quests done</small>
+              </article>
+              <article>
+                <span class="stat-icon">◆</span>
+                <strong>7</strong>
+                <small>Day streak</small>
+              </article>
+            </div>
+
+            <div class="achievement">
+              <span aria-hidden="true">★</span>
+              <div>
+                <strong>Next achievement</strong>
+                <small>Complete 2 more focus sessions</small>
+              </div>
+              <span>3 / 5</span>
+            </div>
+          </section>
+        </div>
+      </main>
+
+      <footer>
+        <span>Study Quest</span>
+        <p>Small steps. Epic progress.</p>
+        <span>v1.0</span>
+      </footer>
+    </div>
+
+    <div class="toast" id="toast" role="status" aria-live="polite"></div>
+  </body>
+</html>
