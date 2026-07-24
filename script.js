@@ -19,8 +19,8 @@ const toast = document.querySelector("#toast");
 
 const timerDisplay = document.querySelector("#timer-display");
 const timerLabel = document.querySelector("#timer-label");
-const timerToggle = document.querySelector("#timer-toggle");
-const timerToggleText = timerToggle.querySelector("span");
+const timerStartButton = document.querySelector("#timer-start");
+const timerPauseButton = document.querySelector("#timer-pause");
 const timerProgress = document.querySelector("#timer-progress");
 const resetTimerButton = document.querySelector("#reset-timer");
 const modeButtons = document.querySelectorAll(".mode");
@@ -52,6 +52,7 @@ let timer = {
 };
 
 let toastTimeout;
+let chimeContext;
 
 function showToast(message) {
   toast.textContent = message;
@@ -358,36 +359,141 @@ function stopTimer() {
   window.clearInterval(timer.intervalId);
   timer.intervalId = null;
   timer.running = false;
-  timerToggle.classList.remove("running");
-  timerToggleText.textContent = timer.remaining === timer.duration ? "Start Focus" : "Resume";
+  timerStartButton.disabled = false;
+  timerPauseButton.disabled = true;
   document.title = "Study Quest — Gamified Study Companion";
 }
 
+function getChimeContext() {
+  const AudioContext = window.AudioContext || window.webkitAudioContext;
+  if (!AudioContext) return null;
+
+  if (!chimeContext || chimeContext.state === "closed") {
+    chimeContext = new AudioContext();
+  }
+
+  if (chimeContext.state === "suspended") {
+    chimeContext.resume();
+  }
+
+  return chimeContext;
+}
+
+function playChime() {
+  try {
+    const context = getChimeContext();
+    if (!context) return;
+
+    const notes = [
+      { frequency: 523.25, start: 0, duration: 0.2 },
+      { frequency: 659.25, start: 0.18, duration: 0.2 },
+      { frequency: 783.99, start: 0.36, duration: 0.42 },
+    ];
+
+    notes.forEach(({ frequency, start, duration }) => {
+      const oscillator = context.createOscillator();
+      const gain = context.createGain();
+      oscillator.type = "sine";
+      oscillator.frequency.value = frequency;
+      gain.gain.setValueAtTime(0.0001, context.currentTime + start);
+      gain.gain.exponentialRampToValueAtTime(0.18, context.currentTime + start + 0.02);
+      gain.gain.exponentialRampToValueAtTime(0.0001, context.currentTime + start + duration);
+      oscillator.connect(gain);
+      gain.connect(context.destination);
+      oscillator.start(context.currentTime + start);
+      oscillator.stop(context.currentTime + start + duration);
+    });
+  } catch {
+    // Audio can be blocked by browser autoplay policies; the visual alert still appears.
+  }
+}
+
+function showFocusCompleteNotification() {
+  document.querySelector(".focus-complete-popup")?.remove();
+
+  const popup = document.createElement("div");
+  popup.className = "focus-complete-popup";
+  popup.setAttribute("role", "alertdialog");
+  popup.setAttribute("aria-label", "Quest Complete! Take a 5-minute break");
+
+  const icon = document.createElement("span");
+  icon.className = "focus-complete-icon";
+  icon.setAttribute("aria-hidden", "true");
+  icon.textContent = "✓";
+
+  const copy = document.createElement("div");
+  copy.className = "focus-complete-copy";
+  const title = document.createElement("strong");
+  title.textContent = "Quest Complete!";
+  const message = document.createElement("span");
+  message.textContent = "Take a 5-minute break · +30 XP awarded";
+  copy.append(title, message);
+
+  const dismissButton = document.createElement("button");
+  dismissButton.type = "button";
+  dismissButton.textContent = "Got it";
+  popup.append(icon, copy, dismissButton);
+  document.body.append(popup);
+
+  let closeTimeout;
+  const dismiss = () => {
+    if (popup.classList.contains("closing")) return;
+    window.clearTimeout(closeTimeout);
+    popup.classList.add("closing");
+    window.setTimeout(() => popup.remove(), 300);
+  };
+
+  dismissButton.addEventListener("click", dismiss);
+  closeTimeout = window.setTimeout(dismiss, 7000);
+}
+
+function selectTimerMode(button) {
+  modeButtons.forEach((mode) => mode.classList.remove("active"));
+  button.classList.add("active");
+  stopTimer();
+
+  timer.mode = button.textContent;
+  timer.duration = Number(button.dataset.minutes) * 60;
+  timer.remaining = timer.duration;
+  timerLabel.textContent = timer.mode === "Focus" ? "Focus session" : timer.mode;
+  updateTimerDisplay();
+}
+
 function completeTimer() {
+  const completedMode = timer.mode;
   stopTimer();
   timer.remaining = 0;
   updateTimerDisplay();
+  playChime();
 
-  if (timer.mode === "Focus") {
+  if (completedMode === "Focus") {
     state.sessions += 1;
-    addXp(50);
+    addXp(30);
     saveState();
-    showToast("Focus session complete! +50 XP");
+    const shortBreakButton = [...modeButtons].find((button) => button.dataset.minutes === "5");
+    selectTimerMode(shortBreakButton);
+    showFocusCompleteNotification();
   } else {
     showToast("Break complete. Ready for another quest?");
   }
-
-  timerToggleText.textContent = "Start Again";
 }
 
 function startTimer() {
+  if (timer.running) return;
+
+  try {
+    getChimeContext();
+  } catch {
+    // The timer remains usable when audio is unavailable.
+  }
+
   if (timer.remaining <= 0) {
     timer.remaining = timer.duration;
   }
 
   timer.running = true;
-  timerToggle.classList.add("running");
-  timerToggleText.textContent = "Pause";
+  timerStartButton.disabled = true;
+  timerPauseButton.disabled = false;
   timer.intervalId = window.setInterval(() => {
     timer.remaining -= 1;
     updateTimerDisplay();
@@ -398,34 +504,17 @@ function startTimer() {
   }, 1000);
 }
 
-timerToggle.addEventListener("click", () => {
-  if (timer.running) {
-    stopTimer();
-  } else {
-    startTimer();
-  }
-});
+timerStartButton.addEventListener("click", startTimer);
+timerPauseButton.addEventListener("click", stopTimer);
 
 resetTimerButton.addEventListener("click", () => {
   stopTimer();
   timer.remaining = timer.duration;
-  timerToggleText.textContent = timer.mode === "Focus" ? "Start Focus" : "Start Break";
   updateTimerDisplay();
 });
 
 modeButtons.forEach((button) => {
-  button.addEventListener("click", () => {
-    modeButtons.forEach((mode) => mode.classList.remove("active"));
-    button.classList.add("active");
-    stopTimer();
-
-    timer.mode = button.textContent;
-    timer.duration = Number(button.dataset.minutes) * 60;
-    timer.remaining = timer.duration;
-    timerLabel.textContent = timer.mode === "Focus" ? "Focus session" : timer.mode;
-    timerToggleText.textContent = timer.mode === "Focus" ? "Start Focus" : "Start Break";
-    updateTimerDisplay();
-  });
+  button.addEventListener("click", () => selectTimerMode(button));
 });
 
 document.querySelector(".eyebrow").textContent = new Intl.DateTimeFormat("en-US", {

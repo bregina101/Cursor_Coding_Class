@@ -162,9 +162,6 @@
                   <h2 id="timer-title">Pomodoro</h2>
                 </div>
               </div>
-              <button class="icon-button" id="reset-timer" type="button" aria-label="Reset timer" title="Reset timer">
-                <svg viewBox="0 0 24 24"><path d="M20 7v5h-5M4 17v-5h5M6.1 9a7 7 0 0 1 11.5-2.6L20 9M4 15l2.4 2.6A7 7 0 0 0 17.9 15" /></svg>
-              </button>
             </div>
 
             <div class="mode-switch" role="group" aria-label="Timer mode">
@@ -185,11 +182,20 @@
               </div>
             </div>
 
-            <button class="primary-button" id="timer-toggle" type="button">
-              <svg class="play-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m8 5 11 7-11 7V5Z" /></svg>
-              <svg class="pause-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5v14M15 5v14" /></svg>
-              <span>Start Focus</span>
-            </button>
+            <div class="timer-controls">
+              <button class="primary-button" id="timer-start" type="button">
+                <svg class="play-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m8 5 11 7-11 7V5Z" /></svg>
+                <span>Start</span>
+              </button>
+              <button class="timer-control-button" id="timer-pause" type="button" disabled>
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5v14M15 5v14" /></svg>
+                <span>Pause</span>
+              </button>
+              <button class="timer-control-button" id="reset-timer" type="button">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 7v5h-5M4 17v-5h5M6.1 9a7 7 0 0 1 11.5-2.6L20 9M4 15l2.4 2.6A7 7 0 0 0 17.9 15" /></svg>
+                <span>Reset</span>
+              </button>
+            </div>
             <p class="sessions"><span id="sessions-count">3</span> sessions completed today</p>
           </section>
 
