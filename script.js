@@ -11,6 +11,9 @@ const xpRemaining = document.querySelector("#xp-remaining");
 const xpFill = document.querySelector("#xp-fill");
 const xpSpark = document.querySelector("#xp-spark");
 const levelNumber = document.querySelector("#level-number");
+const levelBadgeRank = document.querySelector("#level-badge-rank");
+const currentRank = document.querySelector("#current-rank");
+const totalXpEarned = document.querySelector("#total-xp-earned");
 const questsDone = document.querySelector("#quests-done");
 const toast = document.querySelector("#toast");
 
@@ -24,8 +27,9 @@ const modeButtons = document.querySelectorAll(".mode");
 const sessionsCount = document.querySelector("#sessions-count");
 
 const TIMER_CIRCUMFERENCE = 2 * Math.PI * 104;
-const XP_TARGET = 1000;
+const XP_PER_LEVEL = 100;
 const STORAGE_KEY = "studyQuestState";
+const STORAGE_VERSION = 2;
 const DIFFICULTIES = {
   easy: { label: "Easy", xp: 10 },
   medium: { label: "Medium", xp: 25 },
@@ -33,9 +37,9 @@ const DIFFICULTIES = {
 };
 
 let state = {
-  xp: 740,
-  level: 8,
-  totalQuests: 18,
+  totalXp: 0,
+  level: 1,
+  totalQuests: 0,
   sessions: 3,
 };
 
@@ -64,42 +68,125 @@ function saveState() {
     completed: item.classList.contains("completed"),
   }));
 
-  localStorage.setItem(STORAGE_KEY, JSON.stringify({ ...state, quests }));
+  localStorage.setItem(
+    STORAGE_KEY,
+    JSON.stringify({
+      version: STORAGE_VERSION,
+      level: state.level,
+      totalXp: state.totalXp,
+      totalQuests: state.totalQuests,
+      sessions: state.sessions,
+      quests,
+    }),
+  );
+}
+
+function getRank(level) {
+  const ranks = ["Novice", "Apprentice", "Scholar", "Adept", "Expert", "Master", "Grandmaster"];
+  return ranks[Math.min(level - 1, ranks.length - 1)] || ranks[0];
 }
 
 function updateProgress() {
-  const percentage = Math.min((state.xp / XP_TARGET) * 100, 100);
-  currentXpElement.textContent = state.xp;
-  targetXpElement.textContent = XP_TARGET;
-  levelNumber.textContent = state.level;
+  const xpIntoLevel = state.totalXp % XP_PER_LEVEL;
+  const percentage = (xpIntoLevel / XP_PER_LEVEL) * 100;
+  const rank = getRank(state.level);
+
+  currentXpElement.textContent = xpIntoLevel;
+  targetXpElement.textContent = XP_PER_LEVEL;
+  levelNumber.textContent = `Level ${state.level}`;
+  levelBadgeRank.textContent = rank;
+  currentRank.textContent = rank;
+  totalXpEarned.textContent = `${state.totalXp} total XP earned`;
   questsDone.textContent = state.totalQuests;
   sessionsCount.textContent = state.sessions;
-  xpRemaining.textContent = `${Math.max(XP_TARGET - state.xp, 0)} XP`;
+  xpRemaining.textContent = `${XP_PER_LEVEL - xpIntoLevel} XP`;
   xpFill.style.width = `${percentage}%`;
   xpSpark.style.left = `${percentage}%`;
 
   const progressbar = document.querySelector(".xp-track");
-  progressbar.setAttribute("aria-valuenow", state.xp);
+  progressbar.setAttribute("aria-valuemax", XP_PER_LEVEL);
+  progressbar.setAttribute("aria-valuenow", xpIntoLevel);
   document.querySelector(".xp-footer > span:last-child").textContent = `${Math.round(percentage)}%`;
   document.querySelector(".xp-footer > span:first-child").lastChild.textContent = ` to Level ${state.level + 1}`;
 }
 
+function showLevelUpCelebration(level) {
+  document.querySelector(".level-up-overlay")?.remove();
+
+  const overlay = document.createElement("div");
+  overlay.className = "level-up-overlay";
+  overlay.setAttribute("role", "dialog");
+  overlay.setAttribute("aria-modal", "true");
+  overlay.setAttribute("aria-label", `Level up! You reached Level ${level} ${getRank(level)}`);
+
+  const card = document.createElement("div");
+  card.className = "level-up-card";
+
+  const emblem = document.createElement("div");
+  emblem.className = "level-up-emblem";
+  emblem.setAttribute("aria-hidden", "true");
+  emblem.textContent = "★";
+
+  const eyebrow = document.createElement("span");
+  eyebrow.textContent = "Level up!";
+  const heading = document.createElement("h2");
+  heading.textContent = `Level ${level} ${getRank(level)}`;
+  const message = document.createElement("p");
+  message.textContent = "Your focus is getting stronger. Keep the streak alive!";
+  const continueButton = document.createElement("button");
+  continueButton.type = "button";
+  continueButton.textContent = "Continue the quest";
+
+  card.append(emblem, eyebrow, heading, message, continueButton);
+  overlay.append(card);
+
+  const colors = ["#2ee9d1", "#9d6cff", "#ffc857", "#ff6d8a", "#f3f5fb"];
+  for (let index = 0; index < 30; index += 1) {
+    const confetti = document.createElement("i");
+    confetti.className = "level-confetti";
+    confetti.setAttribute("aria-hidden", "true");
+    confetti.style.setProperty("--left", `${Math.random() * 100}%`);
+    confetti.style.setProperty("--size", `${5 + Math.random() * 7}px`);
+    confetti.style.setProperty("--color", colors[index % colors.length]);
+    confetti.style.setProperty("--rotation", `${Math.random() * 180}deg`);
+    confetti.style.setProperty("--drift", `${-45 + Math.random() * 90}px`);
+    confetti.style.setProperty("--duration", `${1.8 + Math.random() * 1.5}s`);
+    confetti.style.setProperty("--delay", `${Math.random() * 0.45}s`);
+    overlay.append(confetti);
+  }
+
+  document.body.append(overlay);
+  continueButton.focus();
+
+  let closeTimeout;
+  const dismiss = () => {
+    if (overlay.classList.contains("closing")) return;
+    window.clearTimeout(closeTimeout);
+    document.removeEventListener("keydown", onKeydown);
+    overlay.classList.add("closing");
+    window.setTimeout(() => overlay.remove(), 260);
+  };
+  const onKeydown = (event) => {
+    if (event.key === "Escape") dismiss();
+  };
+
+  continueButton.addEventListener("click", dismiss);
+  overlay.addEventListener("click", (event) => {
+    if (event.target === overlay) dismiss();
+  });
+  document.addEventListener("keydown", onKeydown);
+  closeTimeout = window.setTimeout(dismiss, 5000);
+}
+
 function addXp(amount) {
-  state.xp += amount;
-
-  while (state.xp >= XP_TARGET) {
-    state.xp -= XP_TARGET;
-    state.level += 1;
-    showToast(`Level up! You reached Level ${state.level}.`);
-  }
-
-  while (state.xp < 0 && state.level > 1) {
-    state.level -= 1;
-    state.xp += XP_TARGET;
-  }
-
-  state.xp = Math.max(0, state.xp);
+  const previousLevel = state.level;
+  state.totalXp = Math.max(0, state.totalXp + amount);
+  state.level = Math.floor(state.totalXp / XP_PER_LEVEL) + 1;
   updateProgress();
+
+  if (state.level > previousLevel) {
+    showLevelUpCelebration(state.level);
+  }
 }
 
 function updateQuestStats() {
@@ -178,15 +265,21 @@ function loadState() {
     const saved = JSON.parse(localStorage.getItem(STORAGE_KEY));
     if (!saved) return;
 
+    const savedTotalXp = Number(saved.totalXp);
+    const hasCurrentLevelData = Number.isFinite(savedTotalXp) && savedTotalXp >= 0;
     state = {
-      xp: Number(saved.xp) || state.xp,
-      level: Number(saved.level) || state.level,
-      totalQuests: Number(saved.totalQuests) || state.totalQuests,
+      totalXp: hasCurrentLevelData ? savedTotalXp : 0,
+      level: hasCurrentLevelData ? Math.floor(savedTotalXp / XP_PER_LEVEL) + 1 : 1,
+      totalQuests: hasCurrentLevelData ? Math.max(0, Number(saved.totalQuests) || 0) : 0,
       sessions: Number(saved.sessions) || state.sessions,
     };
 
     if (Array.isArray(saved.quests)) {
       questList.replaceChildren(...saved.quests.map(createQuestElement));
+    }
+
+    if (!hasCurrentLevelData) {
+      saveState();
     }
   } catch {
     localStorage.removeItem(STORAGE_KEY);

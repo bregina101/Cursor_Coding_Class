@@ -54,7 +54,7 @@
             <span class="status-icon" aria-hidden="true">✦</span>
             <div>
               <span>Daily goal</span>
-              <strong><span id="daily-complete">2</span> / <span id="daily-total">4</span> quests</strong>
+              <strong><span id="daily-complete">0</span> / <span id="daily-total">4</span> quests</strong>
             </div>
           </div>
         </section>
@@ -73,7 +73,7 @@
                   <h2 id="quest-title">Quest Log</h2>
                 </div>
               </div>
-              <span class="quest-count" id="quest-count">2 / 4</span>
+              <span class="quest-count" id="quest-count">0 / 4</span>
             </div>
 
             <form class="add-quest" id="quest-form">
@@ -101,8 +101,8 @@
             </form>
 
             <ul class="quest-list" id="quest-list" aria-live="polite">
-              <li class="quest-item completed" data-xp="25" data-difficulty="medium">
-                <button class="quest-check" type="button" aria-label="Mark Review lecture notes incomplete">
+              <li class="quest-item" data-xp="25" data-difficulty="medium">
+                <button class="quest-check" type="button" aria-label="Mark Review lecture notes complete">
                   <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 4 4L19 6" /></svg>
                 </button>
                 <div class="quest-copy">
@@ -110,10 +110,10 @@
                   <span>History · Chapter 8</span>
                 </div>
                 <span class="xp-reward">+25 XP</span>
-                <button class="delete-quest" type="button" aria-label="Delete Review lecture notes">×</button>
+                <button class="delete-quest" type="button" aria-label="Delete Review lecture notes" hidden>×</button>
               </li>
-              <li class="quest-item completed" data-xp="50" data-difficulty="hard">
-                <button class="quest-check" type="button" aria-label="Mark Complete practice set incomplete">
+              <li class="quest-item" data-xp="50" data-difficulty="hard">
+                <button class="quest-check" type="button" aria-label="Mark Complete practice set complete">
                   <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 4 4L19 6" /></svg>
                 </button>
                 <div class="quest-copy">
@@ -121,7 +121,7 @@
                   <span>Calculus · 10 problems</span>
                 </div>
                 <span class="xp-reward">+50 XP</span>
-                <button class="delete-quest" type="button" aria-label="Delete Complete practice set">×</button>
+                <button class="delete-quest" type="button" aria-label="Delete Complete practice set" hidden>×</button>
               </li>
               <li class="quest-item" data-xp="25" data-difficulty="medium">
                 <button class="quest-check" type="button" aria-label="Mark Draft essay outline complete">
@@ -206,25 +206,29 @@
                   <h2 id="progress-title">Level & XP</h2>
                 </div>
               </div>
-              <div class="level-badge"><span>LVL</span><strong id="level-number">8</strong></div>
+              <div class="level-badge">
+                <strong id="level-number">Level 1</strong>
+                <span id="level-badge-rank">Novice</span>
+              </div>
             </div>
 
             <div class="level-copy">
               <div>
                 <span>Current rank</span>
-                <strong>Focused Scholar</strong>
+                <strong id="current-rank">Novice</strong>
+                <small id="total-xp-earned">0 total XP earned</small>
               </div>
               <div class="xp-numbers">
-                <strong id="current-xp">740</strong><span> / <span id="target-xp">1000</span> XP</span>
+                <strong id="current-xp">0</strong><span> / <span id="target-xp">100</span> XP</span>
               </div>
             </div>
-            <div class="xp-track" role="progressbar" aria-label="Experience progress" aria-valuemin="0" aria-valuemax="1000" aria-valuenow="740">
+            <div class="xp-track" role="progressbar" aria-label="Experience progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
               <div class="xp-fill" id="xp-fill"></div>
               <span class="xp-spark" id="xp-spark" aria-hidden="true"></span>
             </div>
             <div class="xp-footer">
-              <span><strong id="xp-remaining">260 XP</strong> to Level 9</span>
-              <span>74%</span>
+              <span><strong id="xp-remaining">100 XP</strong> to Level 2</span>
+              <span>0%</span>
             </div>
 
             <div class="stats-grid">
@@ -235,7 +239,7 @@
               </article>
               <article>
                 <span class="stat-icon">✓</span>
-                <strong id="quests-done">18</strong>
+                <strong id="quests-done">0</strong>
                 <small>Quests done</small>
               </article>
               <article>
