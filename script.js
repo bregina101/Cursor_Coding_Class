@@ -56,6 +56,38 @@ let timer = {
 let toastTimeout;
 let chimeContext;
 
+// localStorage can be unavailable in private browsing or restricted embeds.
+// These helpers keep the app functional without leaking storage errors to the console.
+function readStorage(key) {
+  try {
+    return localStorage.getItem(key);
+  } catch {
+    return null;
+  }
+}
+
+function writeStorage(key, value) {
+  try {
+    localStorage.setItem(key, value);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function removeStorage(key) {
+  try {
+    localStorage.removeItem(key);
+  } catch {
+    // Nothing else is required when storage is unavailable.
+  }
+}
+
+function toNonNegativeInteger(value, fallback = 0) {
+  const number = Number(value);
+  return Number.isFinite(number) && number >= 0 ? Math.floor(number) : fallback;
+}
+
 function showToast(message) {
   toast.textContent = message;
   toast.classList.add("show");
@@ -70,25 +102,19 @@ function applyTheme(theme, persist = true) {
   themeSelect.value = selectedTheme;
 
   if (persist) {
-    try {
-      localStorage.setItem(THEME_STORAGE_KEY, selectedTheme);
-    } catch {
-      // The palette still applies when storage is unavailable.
-    }
+    writeStorage(THEME_STORAGE_KEY, selectedTheme);
   }
 }
 
 function loadTheme() {
-  try {
-    applyTheme(localStorage.getItem(THEME_STORAGE_KEY) || "cyberpunk", false);
-  } catch {
-    applyTheme("cyberpunk", false);
-  }
+  applyTheme(readStorage(THEME_STORAGE_KEY) || "cyberpunk", false);
 }
 
 themeSelect.addEventListener("change", () => applyTheme(themeSelect.value));
 
 function saveState() {
+  // Mapping an empty NodeList intentionally produces [] so clearing every quest
+  // is a valid, persistent state.
   const quests = [...questList.querySelectorAll(".quest-item")].map((item) => ({
     title: item.querySelector(".quest-copy strong").textContent,
     detail: item.querySelector(".quest-copy span").textContent,
@@ -96,7 +122,7 @@ function saveState() {
     completed: item.classList.contains("completed"),
   }));
 
-  localStorage.setItem(
+  return writeStorage(
     STORAGE_KEY,
     JSON.stringify({
       version: STORAGE_VERSION,
@@ -208,7 +234,13 @@ function showLevelUpCelebration(level) {
 
 function addXp(amount) {
   const previousLevel = state.level;
-  state.totalXp = Math.max(0, state.totalXp + amount);
+  const currentXp = toNonNegativeInteger(state.totalXp);
+  const xpChange = Number(amount);
+
+  // Ignore malformed rewards and clamp deductions at zero.
+  state.totalXp = Number.isFinite(xpChange)
+    ? Math.floor(Math.max(0, currentXp + xpChange))
+    : currentXp;
   state.level = Math.floor(state.totalXp / XP_PER_LEVEL) + 1;
   updateProgress();
 
@@ -290,28 +322,37 @@ function playQuestCompleteEffect(item) {
 }
 
 function loadState() {
+  const storedState = readStorage(STORAGE_KEY);
+  if (storedState === null) return;
+
   try {
-    const saved = JSON.parse(localStorage.getItem(STORAGE_KEY));
-    if (!saved) return;
+    const saved = JSON.parse(storedState);
+    if (!saved || typeof saved !== "object") {
+      throw new TypeError("Invalid saved state");
+    }
 
     const savedTotalXp = Number(saved.totalXp);
     const hasCurrentLevelData = Number.isFinite(savedTotalXp) && savedTotalXp >= 0;
+    const totalXp = hasCurrentLevelData ? Math.floor(savedTotalXp) : 0;
     state = {
-      totalXp: hasCurrentLevelData ? savedTotalXp : 0,
-      level: hasCurrentLevelData ? Math.floor(savedTotalXp / XP_PER_LEVEL) + 1 : 1,
-      totalQuests: hasCurrentLevelData ? Math.max(0, Number(saved.totalQuests) || 0) : 0,
-      sessions: Number(saved.sessions) || state.sessions,
+      totalXp,
+      level: Math.floor(totalXp / XP_PER_LEVEL) + 1,
+      totalQuests: hasCurrentLevelData ? toNonNegativeInteger(saved.totalQuests) : 0,
+      sessions: toNonNegativeInteger(saved.sessions, state.sessions),
     };
 
     if (Array.isArray(saved.quests)) {
-      questList.replaceChildren(...saved.quests.map(createQuestElement));
+      const validQuests = saved.quests.filter(
+        (quest) => quest && typeof quest.title === "string" && quest.title.trim(),
+      );
+      questList.replaceChildren(...validQuests.map(createQuestElement));
     }
 
     if (!hasCurrentLevelData) {
       saveState();
     }
   } catch {
-    localStorage.removeItem(STORAGE_KEY);
+    removeStorage(STORAGE_KEY);
   }
 }
 
@@ -331,48 +372,61 @@ questForm.addEventListener("submit", (event) => {
   showToast(`${DIFFICULTIES[difficulty].label} quest added · ${DIFFICULTIES[difficulty].xp} XP`);
 });
 
+function toggleQuestCompletion(item) {
+  const isCompleted = item.classList.toggle("completed");
+  const xpReward = toNonNegativeInteger(item.dataset.xp);
+  const title = item.querySelector(".quest-copy strong").textContent;
+
+  item
+    .querySelector(".quest-check")
+    .setAttribute("aria-label", `Mark ${title} ${isCompleted ? "incomplete" : "complete"}`);
+  item.querySelector(".delete-quest").hidden = !isCompleted;
+
+  if (isCompleted) {
+    state.totalQuests += 1;
+    playQuestCompleteSound();
+    addXp(xpReward);
+    playQuestCompleteEffect(item);
+    showToast(`Quest complete! +${xpReward} XP`);
+  } else {
+    state.totalQuests = Math.max(0, state.totalQuests - 1);
+    addXp(-xpReward);
+  }
+
+  updateQuestStats();
+  saveState();
+}
+
+function deleteCompletedQuest(item) {
+  if (!item.classList.contains("completed")) return;
+
+  item.style.opacity = "0";
+  item.style.transform = "translateX(12px)";
+  window.setTimeout(() => {
+    item.remove();
+    updateQuestStats();
+    saveState();
+  }, 180);
+}
+
 questList.addEventListener("click", (event) => {
   const item = event.target.closest(".quest-item");
   if (!item) return;
 
   if (event.target.closest(".quest-check")) {
-    const wasCompleted = item.classList.toggle("completed");
-    const xp = Number(item.dataset.xp);
-    const title = item.querySelector(".quest-copy strong").textContent;
-    const button = item.querySelector(".quest-check");
-    const deleteButton = item.querySelector(".delete-quest");
-
-    button.setAttribute("aria-label", `Mark ${title} ${wasCompleted ? "incomplete" : "complete"}`);
-    deleteButton.hidden = !wasCompleted;
-
-    if (wasCompleted) {
-      state.totalQuests += 1;
-      playQuestCompleteSound();
-      addXp(xp);
-      playQuestCompleteEffect(item);
-      showToast(`Quest complete! +${xp} XP`);
-    } else {
-      state.totalQuests = Math.max(0, state.totalQuests - 1);
-      addXp(-xp);
-    }
-
-    updateQuestStats();
-    saveState();
+    toggleQuestCompletion(item);
+    return;
   }
 
   if (event.target.closest(".delete-quest")) {
-    if (!item.classList.contains("completed")) return;
-    item.style.opacity = "0";
-    item.style.transform = "translateX(12px)";
-    window.setTimeout(() => {
-      item.remove();
-      updateQuestStats();
-      saveState();
-    }, 180);
+    deleteCompletedQuest(item);
   }
 });
 
 function updateTimerDisplay() {
+  // Keep both the state and UI at 00:00 or above, even if an unexpected
+  // callback or external script supplies a negative value.
+  timer.remaining = toNonNegativeInteger(timer.remaining);
   const minutes = Math.floor(timer.remaining / 60);
   const seconds = timer.remaining % 60;
   timerDisplay.textContent = `${String(minutes).padStart(2, "0")}:${String(seconds).padStart(2, "0")}`;
@@ -380,13 +434,16 @@ function updateTimerDisplay() {
     ? `${timerDisplay.textContent} — Study Quest`
     : "Study Quest — Gamified Study Companion";
 
-  const elapsedRatio = 1 - timer.remaining / timer.duration;
+  const duration = Math.max(1, toNonNegativeInteger(timer.duration, 1));
+  const elapsedRatio = Math.min(1, Math.max(0, 1 - timer.remaining / duration));
   timerProgress.style.strokeDasharray = TIMER_CIRCUMFERENCE;
   timerProgress.style.strokeDashoffset = TIMER_CIRCUMFERENCE * elapsedRatio;
 }
 
 function stopTimer() {
-  window.clearInterval(timer.intervalId);
+  if (timer.intervalId !== null) {
+    window.clearInterval(timer.intervalId);
+  }
   timer.intervalId = null;
   timer.running = false;
   timerStartButton.disabled = false;
@@ -518,18 +575,26 @@ function showFocusCompleteNotification() {
 }
 
 function selectTimerMode(button) {
+  if (!button) return;
+
+  const minutes = toNonNegativeInteger(button.dataset.minutes);
+  if (minutes === 0) return;
+
   modeButtons.forEach((mode) => mode.classList.remove("active"));
   button.classList.add("active");
   stopTimer();
 
   timer.mode = button.textContent;
-  timer.duration = Number(button.dataset.minutes) * 60;
+  timer.duration = minutes * 60;
   timer.remaining = timer.duration;
   timerLabel.textContent = timer.mode === "Focus" ? "Focus session" : timer.mode;
   updateTimerDisplay();
 }
 
 function completeTimer() {
+  // A stopped timer at zero has already been handled; do not award XP twice.
+  if (!timer.running && timer.remaining === 0) return;
+
   const completedMode = timer.mode;
   stopTimer();
   timer.remaining = 0;
@@ -548,6 +613,17 @@ function completeTimer() {
   }
 }
 
+function tickTimer() {
+  if (!timer.running) return;
+
+  timer.remaining = Math.max(0, timer.remaining - 1);
+  updateTimerDisplay();
+
+  if (timer.remaining === 0) {
+    completeTimer();
+  }
+}
+
 function startTimer() {
   if (timer.running) return;
 
@@ -557,21 +633,16 @@ function startTimer() {
     // The timer remains usable when audio is unavailable.
   }
 
-  if (timer.remaining <= 0) {
+  timer.duration = Math.max(1, toNonNegativeInteger(timer.duration, 25 * 60));
+  timer.remaining = toNonNegativeInteger(timer.remaining);
+  if (timer.remaining === 0) {
     timer.remaining = timer.duration;
   }
 
   timer.running = true;
   timerStartButton.disabled = true;
   timerPauseButton.disabled = false;
-  timer.intervalId = window.setInterval(() => {
-    timer.remaining -= 1;
-    updateTimerDisplay();
-
-    if (timer.remaining <= 0) {
-      completeTimer();
-    }
-  }, 1000);
+  timer.intervalId = window.setInterval(tickTimer, 1000);
 }
 
 timerStartButton.addEventListener("click", startTimer);
