@@ -32,6 +32,8 @@ const XP_PER_LEVEL = 100;
 const STORAGE_KEY = "studyQuestState";
 const THEME_STORAGE_KEY = "studyQuestTheme";
 const STORAGE_VERSION = 2;
+const MAX_QUEST_TITLE_LENGTH = 80;
+const MAX_QUEST_DETAIL_LENGTH = 120;
 const DIFFICULTIES = {
   easy: { label: "Easy", xp: 10 },
   medium: { label: "Medium", xp: 25 },
@@ -86,6 +88,24 @@ function removeStorage(key) {
 function toNonNegativeInteger(value, fallback = 0) {
   const number = Number(value);
   return Number.isFinite(number) && number >= 0 ? Math.floor(number) : fallback;
+}
+
+/**
+ * Normalizes user-controlled values into bounded plain text.
+ *
+ * HTML characters are intentionally preserved so a title such as "<study>"
+ * still reads correctly. Security comes from assigning the result only through
+ * textContent/setAttribute below—never through innerHTML—so markup and event
+ * handlers remain inert text instead of executable DOM.
+ */
+function sanitizePlainText(value, maxLength) {
+  return String(value ?? "")
+    .normalize("NFKC")
+    .replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/g, "")
+    .replace(/[\u202a-\u202e\u2066-\u2069]/g, "")
+    .replace(/\s+/g, " ")
+    .trim()
+    .slice(0, maxLength);
 }
 
 function showToast(message) {
@@ -267,6 +287,8 @@ function inferDifficulty(xp) {
 function createQuestElement({ title, detail, difficulty, xp, completed = false }) {
   const difficultyKey = DIFFICULTIES[difficulty] ? difficulty : inferDifficulty(xp);
   const difficultyData = DIFFICULTIES[difficultyKey];
+  const safeTitle = sanitizePlainText(title, MAX_QUEST_TITLE_LENGTH) || "Untitled quest";
+  const safeDetail = sanitizePlainText(detail, MAX_QUEST_DETAIL_LENGTH);
   const item = document.createElement("li");
   item.className = `quest-item${completed ? " completed" : ""}`;
   item.dataset.xp = difficultyData.xp;
@@ -275,16 +297,18 @@ function createQuestElement({ title, detail, difficulty, xp, completed = false }
   const checkButton = document.createElement("button");
   checkButton.className = "quest-check";
   checkButton.type = "button";
-  checkButton.setAttribute("aria-label", `Mark ${title} ${completed ? "incomplete" : "complete"}`);
+  checkButton.setAttribute("aria-label", `Mark ${safeTitle} ${completed ? "incomplete" : "complete"}`);
+  // This is a trusted, static SVG template; user input never reaches innerHTML.
   checkButton.innerHTML =
     '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 4 4L19 6"></path></svg>';
 
   const copy = document.createElement("div");
   copy.className = "quest-copy";
   const questTitle = document.createElement("strong");
-  questTitle.textContent = title;
+  questTitle.textContent = safeTitle;
   const questDetail = document.createElement("span");
-  questDetail.textContent = detail || `${difficultyData.label} quest · ${difficultyData.xp} XP reward`;
+  questDetail.textContent =
+    safeDetail || `${difficultyData.label} quest · ${difficultyData.xp} XP reward`;
   copy.append(questTitle, questDetail);
 
   const reward = document.createElement("span");
@@ -294,7 +318,7 @@ function createQuestElement({ title, detail, difficulty, xp, completed = false }
   const deleteButton = document.createElement("button");
   deleteButton.className = "delete-quest";
   deleteButton.type = "button";
-  deleteButton.setAttribute("aria-label", `Delete ${title}`);
+  deleteButton.setAttribute("aria-label", `Delete ${safeTitle}`);
   deleteButton.hidden = !completed;
   deleteButton.textContent = "×";
 
@@ -358,7 +382,7 @@ function loadState() {
 
 questForm.addEventListener("submit", (event) => {
   event.preventDefault();
-  const title = questInput.value.trim();
+  const title = sanitizePlainText(questInput.value, MAX_QUEST_TITLE_LENGTH);
   if (!title) return;
 
   const difficulty = questDifficulty.value;
