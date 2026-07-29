@@ -335,8 +335,8 @@
                   </svg>
                 </span>
                 <div>
-                  <p>Unlock your style</p>
-                  <h2 id="shop-title">Theme Shop</h2>
+                  <p>Spend your rewards</p>
+                  <h2 id="shop-title">Token Store</h2>
                 </div>
               </div>
               <div class="shop-balance" aria-live="polite">
@@ -345,10 +345,56 @@
                 <small>tokens</small>
               </div>
             </div>
-            <p class="shop-intro">
-              Earn one token every time you level up, then collect themes from Standard to Legendary.
-            </p>
-            <div class="shop-grid" id="theme-shop-grid" aria-live="polite"></div>
+
+            <div class="store-tabs" role="tablist" aria-label="Store category">
+              <button
+                class="store-tab active"
+                id="theme-store-tab"
+                type="button"
+                role="tab"
+                aria-selected="true"
+                aria-controls="theme-store-panel"
+                data-panel="theme-store-panel"
+              >
+                App Theme Store
+              </button>
+              <button
+                class="store-tab"
+                id="game-store-tab"
+                type="button"
+                role="tab"
+                aria-selected="false"
+                aria-controls="game-store-panel"
+                data-panel="game-store-panel"
+              >
+                Game Store
+              </button>
+            </div>
+
+            <div
+              class="store-panel"
+              id="theme-store-panel"
+              role="tabpanel"
+              aria-labelledby="theme-store-tab"
+            >
+              <p class="shop-intro">
+                Collect app themes from Standard to Legendary and equip them from the header.
+              </p>
+              <div class="shop-grid" id="theme-shop-grid" aria-live="polite"></div>
+            </div>
+
+            <div
+              class="store-panel"
+              id="game-store-panel"
+              role="tabpanel"
+              aria-labelledby="game-store-tab"
+              hidden
+            >
+              <p class="shop-intro">
+                Unlock quick 2D games for your study breaks. Every game costs at least 4 tokens.
+              </p>
+              <div class="game-shop-grid" id="game-shop-grid" aria-live="polite"></div>
+            </div>
           </section>
         </div>
       </main>

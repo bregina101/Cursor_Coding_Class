@@ -27,6 +27,9 @@ const tokenWallet = document.querySelector(".token-wallet");
 const tokenBalanceHeader = document.querySelector("#token-balance-header");
 const shopTokenBalance = document.querySelector("#shop-token-balance");
 const themeShopGrid = document.querySelector("#theme-shop-grid");
+const gameShopGrid = document.querySelector("#game-shop-grid");
+const storeTabs = [...document.querySelectorAll(".store-tab")];
+const storePanels = [...document.querySelectorAll(".store-panel")];
 
 const timerDisplay = document.querySelector("#timer-display");
 const timerLabel = document.querySelector("#timer-label");
@@ -41,7 +44,7 @@ const TIMER_CIRCUMFERENCE = 2 * Math.PI * 104;
 const XP_PER_LEVEL = 100;
 const STORAGE_KEY = "studyQuestState";
 const THEME_STORAGE_KEY = "studyQuestTheme";
-const STORAGE_VERSION = 3;
+const STORAGE_VERSION = 4;
 const MAX_QUEST_TITLE_LENGTH = 80;
 const MAX_QUEST_DETAIL_LENGTH = 120;
 const DEFAULT_THEME = "cyberpunk";
@@ -94,6 +97,30 @@ const THEMES = {
     colors: ["#110d20", "#ffd76a", "#d38cff"],
   },
 };
+const GAMES = {
+  darkMaze: {
+    label: "Shadow Maze",
+    tier: "Arcade",
+    price: 4,
+    description: "Collect every light shard in a pitch-black maze while roaming enemies hunt you.",
+  },
+};
+const DARK_MAZE_MAP = [
+  "#############",
+  "#...#.......#",
+  "#.#.#.#####.#",
+  "#.#...#...#.#",
+  "#.#####.#.#.#",
+  "#.......#...#",
+  "#####.#####.#",
+  "#...#.....#.#",
+  "#.#.#####.#.#",
+  "#.#.......#.#",
+  "#.#######.#.#",
+  "#...........#",
+  "#############",
+];
+const MAZE_CELL_SIZE = 32;
 
 let state = {
   totalXp: 0,
@@ -101,6 +128,7 @@ let state = {
   highestLevelReached: 1,
   tokens: 0,
   purchasedThemes: [DEFAULT_THEME],
+  purchasedGames: [],
   totalQuests: 0,
   sessions: 3,
 };
@@ -213,7 +241,7 @@ function updateTokenDisplays() {
   shopTokenBalance.textContent = state.tokens;
   tokenWallet.setAttribute(
     "aria-label",
-    `Open theme shop, ${state.tokens} ${state.tokens === 1 ? "token" : "tokens"} available`,
+    `Open token store, ${state.tokens} ${state.tokens === 1 ? "token" : "tokens"} available`,
   );
 }
 
@@ -269,6 +297,7 @@ function renderShop() {
     .filter(([themeId]) => themeId !== DEFAULT_THEME)
     .map(([themeId, theme]) => createThemeCard(themeId, theme));
   themeShopGrid.replaceChildren(...shopThemes);
+  renderGameShop();
 }
 
 function purchaseTheme(themeId) {
@@ -293,6 +322,111 @@ themeShopGrid.addEventListener("click", (event) => {
   if (purchaseButton) {
     purchaseTheme(purchaseButton.dataset.themeId);
   }
+});
+
+function createGameCard(gameId, game) {
+  const isOwned = state.purchasedGames.includes(gameId);
+  const canAfford = state.tokens >= game.price;
+  const card = document.createElement("article");
+  card.className = "game-card";
+
+  const preview = document.createElement("div");
+  preview.className = "game-preview";
+  preview.setAttribute("aria-hidden", "true");
+  // Trusted static preview markup; no user-controlled values are interpolated.
+  preview.innerHTML =
+    '<span class="preview-light"></span><span class="preview-player"></span><span class="preview-shard"></span><span class="preview-enemy"></span>';
+
+  const tier = document.createElement("span");
+  tier.className = "game-tier";
+  tier.textContent = game.tier;
+  const title = document.createElement("h3");
+  title.textContent = game.label;
+  const description = document.createElement("p");
+  description.textContent = game.description;
+
+  const actionButton = document.createElement("button");
+  actionButton.type = "button";
+  actionButton.dataset.gameId = gameId;
+
+  if (isOwned) {
+    actionButton.className = "game-play";
+    actionButton.textContent = "Play on break";
+    actionButton.setAttribute("aria-label", `Play ${game.label}`);
+  } else {
+    actionButton.className = "game-purchase";
+    actionButton.disabled = !canAfford;
+    actionButton.textContent = canAfford ? `Unlock · ◆ ${game.price}` : `Need ◆ ${game.price}`;
+    actionButton.setAttribute(
+      "aria-label",
+      `${canAfford ? "Purchase" : "Not enough tokens for"} ${game.label}, ${game.price} tokens`,
+    );
+  }
+
+  card.append(preview, tier, title, description, actionButton);
+  return card;
+}
+
+function renderGameShop() {
+  const cards = Object.entries(GAMES).map(([gameId, game]) => createGameCard(gameId, game));
+  gameShopGrid.replaceChildren(...cards);
+}
+
+function purchaseGame(gameId) {
+  const game = GAMES[gameId];
+  if (!game || state.purchasedGames.includes(gameId)) return;
+
+  if (state.tokens < game.price) {
+    showToast(`You need ${game.price - state.tokens} more tokens for ${game.label}.`);
+    return;
+  }
+
+  state.tokens -= game.price;
+  state.purchasedGames.push(gameId);
+  saveState();
+  renderShop();
+  showToast(`${game.label} unlocked! Open the Game Store to play.`);
+}
+
+gameShopGrid.addEventListener("click", (event) => {
+  const purchaseButton = event.target.closest(".game-purchase");
+  if (purchaseButton) {
+    purchaseGame(purchaseButton.dataset.gameId);
+    return;
+  }
+
+  const playButton = event.target.closest(".game-play");
+  if (playButton?.dataset.gameId === "darkMaze") {
+    openDarkMaze();
+  }
+});
+
+function activateStoreTab(panelId, moveFocus = false) {
+  storeTabs.forEach((tab) => {
+    const isActive = tab.dataset.panel === panelId;
+    tab.classList.toggle("active", isActive);
+    tab.setAttribute("aria-selected", String(isActive));
+    tab.tabIndex = isActive ? 0 : -1;
+    if (isActive && moveFocus) tab.focus();
+  });
+
+  storePanels.forEach((panel) => {
+    panel.hidden = panel.id !== panelId;
+  });
+}
+
+storeTabs.forEach((tab, index) => {
+  tab.addEventListener("click", () => activateStoreTab(tab.dataset.panel));
+  tab.addEventListener("keydown", (event) => {
+    if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) return;
+    event.preventDefault();
+    let nextIndex = index;
+    if (event.key === "ArrowLeft") nextIndex = (index - 1 + storeTabs.length) % storeTabs.length;
+    if (event.key === "ArrowRight") nextIndex = (index + 1) % storeTabs.length;
+    if (event.key === "Home") nextIndex = 0;
+    if (event.key === "End") nextIndex = storeTabs.length - 1;
+    activateStoreTab(storeTabs[nextIndex].dataset.panel, true);
+  });
 });
 
 function getAllQuestItems() {
@@ -347,6 +481,7 @@ function saveState() {
       totalXp: state.totalXp,
       tokens: state.tokens,
       purchasedThemes: getOwnedThemeIds(),
+      purchasedGames: state.purchasedGames.filter((gameId) => GAMES[gameId]),
       totalQuests: state.totalQuests,
       sessions: state.sessions,
       quests,
@@ -590,6 +725,11 @@ function loadState() {
     if (THEMES[savedTheme]) {
       purchasedThemes.add(savedTheme);
     }
+    const purchasedGames = new Set(
+      Array.isArray(saved.purchasedGames)
+        ? saved.purchasedGames.filter((gameId) => GAMES[gameId])
+        : [],
+    );
 
     state = {
       totalXp,
@@ -600,6 +740,7 @@ function loadState() {
       ),
       tokens: toNonNegativeInteger(saved.tokens),
       purchasedThemes: [...purchasedThemes],
+      purchasedGames: [...purchasedGames],
       totalQuests: hasCurrentLevelData ? toNonNegativeInteger(saved.totalQuests) : 0,
       sessions: toNonNegativeInteger(saved.sessions, state.sessions),
     };
@@ -621,7 +762,8 @@ function loadState() {
     if (
       !hasCurrentLevelData ||
       saved.version !== STORAGE_VERSION ||
-      !Array.isArray(saved.purchasedThemes)
+      !Array.isArray(saved.purchasedThemes) ||
+      !Array.isArray(saved.purchasedGames)
     ) {
       saveState();
     }
@@ -708,6 +850,346 @@ questLogLists.addEventListener("click", (event) => {
     deleteCompletedQuest(item);
   }
 });
+
+let activeMazeGame = null;
+
+function isOpenMazeCell(x, y) {
+  return (
+    y >= 0 &&
+    y < DARK_MAZE_MAP.length &&
+    x >= 0 &&
+    x < DARK_MAZE_MAP[y].length &&
+    DARK_MAZE_MAP[y][x] !== "#"
+  );
+}
+
+function mazePositionKey(x, y) {
+  return `${x},${y}`;
+}
+
+function updateMazeStatus(game, message = "") {
+  const collected = game.totalShards - game.shards.size;
+  game.status.textContent =
+    message || `Light shards: ${collected} / ${game.totalShards} · Avoid the red shadows`;
+}
+
+function drawDarkMaze(game) {
+  const { context } = game;
+  const width = DARK_MAZE_MAP[0].length * MAZE_CELL_SIZE;
+  const height = DARK_MAZE_MAP.length * MAZE_CELL_SIZE;
+  context.clearRect(0, 0, width, height);
+
+  DARK_MAZE_MAP.forEach((row, y) => {
+    [...row].forEach((cell, x) => {
+      context.fillStyle = cell === "#" ? "#183241" : "#0c1820";
+      context.fillRect(x * MAZE_CELL_SIZE, y * MAZE_CELL_SIZE, MAZE_CELL_SIZE, MAZE_CELL_SIZE);
+      if (cell === "#") {
+        context.strokeStyle = "#24536a";
+        context.lineWidth = 1;
+        context.strokeRect(
+          x * MAZE_CELL_SIZE + 1,
+          y * MAZE_CELL_SIZE + 1,
+          MAZE_CELL_SIZE - 2,
+          MAZE_CELL_SIZE - 2,
+        );
+      }
+    });
+  });
+
+  game.shards.forEach((position) => {
+    const [x, y] = position.split(",").map(Number);
+    const centerX = x * MAZE_CELL_SIZE + MAZE_CELL_SIZE / 2;
+    const centerY = y * MAZE_CELL_SIZE + MAZE_CELL_SIZE / 2;
+    context.beginPath();
+    context.fillStyle = "#ffd85e";
+    context.shadowColor = "#ffd85e";
+    context.shadowBlur = 10;
+    context.arc(centerX, centerY, 6, 0, Math.PI * 2);
+    context.fill();
+    context.shadowBlur = 0;
+  });
+
+  game.enemies.forEach((enemy) => {
+    const centerX = enemy.x * MAZE_CELL_SIZE + MAZE_CELL_SIZE / 2;
+    const centerY = enemy.y * MAZE_CELL_SIZE + MAZE_CELL_SIZE / 2;
+    context.beginPath();
+    context.fillStyle = "#ff4f6d";
+    context.arc(centerX, centerY, 9, 0, Math.PI * 2);
+    context.fill();
+    context.fillStyle = "#25040a";
+    context.fillRect(centerX - 5, centerY - 2, 3, 3);
+    context.fillRect(centerX + 2, centerY - 2, 3, 3);
+  });
+
+  const playerCenterX = game.player.x * MAZE_CELL_SIZE + MAZE_CELL_SIZE / 2;
+  const playerCenterY = game.player.y * MAZE_CELL_SIZE + MAZE_CELL_SIZE / 2;
+  context.beginPath();
+  context.fillStyle = "#2ee9d1";
+  context.shadowColor = "#2ee9d1";
+  context.shadowBlur = 14;
+  context.arc(playerCenterX, playerCenterY, 9, 0, Math.PI * 2);
+  context.fill();
+  context.shadowBlur = 0;
+
+  // A radial darkness layer hides the maze beyond a small halo around the player.
+  const darkness = context.createRadialGradient(
+    playerCenterX,
+    playerCenterY,
+    MAZE_CELL_SIZE * 0.45,
+    playerCenterX,
+    playerCenterY,
+    MAZE_CELL_SIZE * 2.3,
+  );
+  darkness.addColorStop(0, "rgba(0, 0, 0, 0)");
+  darkness.addColorStop(0.55, "rgba(0, 0, 0, 0.12)");
+  darkness.addColorStop(0.82, "rgba(0, 0, 0, 0.82)");
+  darkness.addColorStop(1, "rgba(0, 0, 0, 1)");
+  context.fillStyle = darkness;
+  context.fillRect(0, 0, width, height);
+
+  if (!game.running) {
+    context.fillStyle = "rgba(2, 5, 8, 0.78)";
+    context.fillRect(0, height / 2 - 45, width, 90);
+    context.fillStyle = game.won ? "#ffd85e" : "#ff6d8a";
+    context.font = "700 22px Space Grotesk, sans-serif";
+    context.textAlign = "center";
+    context.fillText(game.won ? "MAZE CLEARED!" : "CAUGHT IN THE DARK", width / 2, height / 2 - 4);
+    context.fillStyle = "#d9e6eb";
+    context.font = "12px Inter, sans-serif";
+    context.fillText("Press Restart to play again", width / 2, height / 2 + 23);
+  }
+}
+
+function hasMazeCollision(game) {
+  return game.enemies.some(
+    (enemy) => enemy.x === game.player.x && enemy.y === game.player.y,
+  );
+}
+
+function finishDarkMaze(game, won) {
+  if (!game.running) return;
+  game.running = false;
+  game.won = won;
+  window.clearInterval(game.enemyTimer);
+  game.enemyTimer = null;
+
+  if (won) {
+    playQuestCompleteSound();
+    updateMazeStatus(game, "Maze cleared! You found every light shard.");
+  } else {
+    playSound(
+      [
+        { frequency: 220, start: 0, duration: 0.2 },
+        { frequency: 146.83, start: 0.18, duration: 0.4 },
+      ],
+      { type: "sawtooth", volume: 0.08 },
+    );
+    updateMazeStatus(game, "A shadow caught you. Restart and try another route.");
+  }
+  drawDarkMaze(game);
+}
+
+function collectMazeShard(game) {
+  const position = mazePositionKey(game.player.x, game.player.y);
+  if (!game.shards.delete(position)) return;
+
+  playSound(
+    [
+      { frequency: 659.25, start: 0, duration: 0.09 },
+      { frequency: 880, start: 0.07, duration: 0.13 },
+    ],
+    { type: "sine", volume: 0.07 },
+  );
+  updateMazeStatus(game);
+  if (game.shards.size === 0) finishDarkMaze(game, true);
+}
+
+function moveMazePlayer(game, dx, dy) {
+  if (!game.running) return;
+  const nextX = game.player.x + dx;
+  const nextY = game.player.y + dy;
+  if (!isOpenMazeCell(nextX, nextY)) return;
+
+  game.player = { x: nextX, y: nextY };
+  collectMazeShard(game);
+  if (hasMazeCollision(game)) finishDarkMaze(game, false);
+  drawDarkMaze(game);
+}
+
+function moveMazeEnemies(game) {
+  if (!game.running) return;
+  const directions = [
+    { x: 1, y: 0 },
+    { x: -1, y: 0 },
+    { x: 0, y: 1 },
+    { x: 0, y: -1 },
+  ];
+
+  game.enemies.forEach((enemy) => {
+    const available = directions
+      .map((direction) => ({ x: enemy.x + direction.x, y: enemy.y + direction.y }))
+      .filter((position) => isOpenMazeCell(position.x, position.y));
+    if (!available.length) return;
+
+    // Shadows usually drift randomly, but sometimes choose the route nearest the player.
+    if (Math.random() < 0.45) {
+      available.sort(
+        (a, b) =>
+          Math.abs(a.x - game.player.x) +
+          Math.abs(a.y - game.player.y) -
+          (Math.abs(b.x - game.player.x) + Math.abs(b.y - game.player.y)),
+      );
+      Object.assign(enemy, available[0]);
+    } else {
+      Object.assign(enemy, available[Math.floor(Math.random() * available.length)]);
+    }
+  });
+
+  if (hasMazeCollision(game)) finishDarkMaze(game, false);
+  drawDarkMaze(game);
+}
+
+function resetDarkMaze(game) {
+  window.clearInterval(game.enemyTimer);
+  game.player = { x: 1, y: 1 };
+  game.shards = new Set(["3,1", "11,1", "5,3", "9,3", "7,5", "1,7", "9,7", "3,9", "9,11"]);
+  game.totalShards = game.shards.size;
+  game.enemies = [
+    { x: 11, y: 5 },
+    { x: 1, y: 11 },
+    { x: 7, y: 11 },
+  ];
+  game.running = true;
+  game.won = false;
+  updateMazeStatus(game);
+  drawDarkMaze(game);
+  game.enemyTimer = window.setInterval(() => moveMazeEnemies(game), 520);
+  game.canvas.focus();
+}
+
+function closeDarkMaze() {
+  if (!activeMazeGame) return;
+  window.clearInterval(activeMazeGame.enemyTimer);
+  document.removeEventListener("keydown", activeMazeGame.keyHandler);
+  activeMazeGame.overlay.remove();
+  activeMazeGame = null;
+}
+
+function openDarkMaze() {
+  closeDarkMaze();
+
+  const overlay = document.createElement("div");
+  overlay.className = "game-modal-overlay";
+  overlay.setAttribute("role", "dialog");
+  overlay.setAttribute("aria-modal", "true");
+  overlay.setAttribute("aria-labelledby", "dark-maze-title");
+
+  const modal = document.createElement("div");
+  modal.className = "game-modal";
+  const header = document.createElement("div");
+  header.className = "game-modal-header";
+  const headingGroup = document.createElement("div");
+  const eyebrow = document.createElement("span");
+  eyebrow.textContent = "Break game";
+  const title = document.createElement("h2");
+  title.id = "dark-maze-title";
+  title.textContent = "Shadow Maze";
+  headingGroup.append(eyebrow, title);
+  const closeButton = document.createElement("button");
+  closeButton.className = "game-close";
+  closeButton.type = "button";
+  closeButton.setAttribute("aria-label", "Close Shadow Maze");
+  closeButton.textContent = "×";
+  header.append(headingGroup, closeButton);
+
+  const status = document.createElement("p");
+  status.className = "game-status";
+  status.setAttribute("aria-live", "polite");
+  const canvas = document.createElement("canvas");
+  canvas.className = "maze-canvas";
+  canvas.width = DARK_MAZE_MAP[0].length * MAZE_CELL_SIZE;
+  canvas.height = DARK_MAZE_MAP.length * MAZE_CELL_SIZE;
+  canvas.tabIndex = 0;
+  canvas.setAttribute(
+    "aria-label",
+    "Shadow Maze game. Use arrow keys or W A S D to collect light shards and avoid enemies.",
+  );
+
+  const controls = document.createElement("div");
+  controls.className = "maze-controls";
+  const controlLayout = [
+    ["up", "↑", 0, -1],
+    ["left", "←", -1, 0],
+    ["down", "↓", 0, 1],
+    ["right", "→", 1, 0],
+  ];
+  controlLayout.forEach(([direction, label, dx, dy]) => {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = `maze-${direction}`;
+    button.setAttribute("aria-label", `Move ${direction}`);
+    button.textContent = label;
+    button.addEventListener("click", () => {
+      moveMazePlayer(activeMazeGame, dx, dy);
+      canvas.focus();
+    });
+    controls.append(button);
+  });
+
+  const footer = document.createElement("div");
+  footer.className = "game-modal-footer";
+  const instructions = document.createElement("p");
+  instructions.textContent = "Move with arrow keys or WASD. Your light only reveals nearby danger.";
+  const restartButton = document.createElement("button");
+  restartButton.type = "button";
+  restartButton.textContent = "Restart";
+  footer.append(instructions, restartButton);
+
+  modal.append(header, status, canvas, controls, footer);
+  overlay.append(modal);
+  document.body.append(overlay);
+
+  const keyHandler = (event) => {
+    const moves = {
+      ArrowUp: [0, -1],
+      w: [0, -1],
+      W: [0, -1],
+      ArrowDown: [0, 1],
+      s: [0, 1],
+      S: [0, 1],
+      ArrowLeft: [-1, 0],
+      a: [-1, 0],
+      A: [-1, 0],
+      ArrowRight: [1, 0],
+      d: [1, 0],
+      D: [1, 0],
+    };
+    if (event.key === "Escape") {
+      closeDarkMaze();
+      return;
+    }
+    const move = moves[event.key];
+    if (!move) return;
+    event.preventDefault();
+    moveMazePlayer(activeMazeGame, move[0], move[1]);
+  };
+
+  activeMazeGame = {
+    overlay,
+    canvas,
+    context: canvas.getContext("2d"),
+    status,
+    keyHandler,
+    enemyTimer: null,
+  };
+  closeButton.addEventListener("click", closeDarkMaze);
+  overlay.addEventListener("click", (event) => {
+    if (event.target === overlay) closeDarkMaze();
+  });
+  restartButton.addEventListener("click", () => resetDarkMaze(activeMazeGame));
+  document.addEventListener("keydown", keyHandler);
+  resetDarkMaze(activeMazeGame);
+}
 
 function updateTimerDisplay() {
   // Keep both the state and UI at 00:00 or above, even if an unexpected
@@ -953,6 +1435,7 @@ document.querySelector(".eyebrow").textContent = new Intl.DateTimeFormat("en-US"
 loadState();
 loadTheme();
 activateQuestTab(activeQuestList.id);
+activateStoreTab("theme-store-panel");
 updateQuestStats();
 updateProgress();
 renderShop();
