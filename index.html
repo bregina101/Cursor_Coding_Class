@@ -117,7 +117,40 @@
               </button>
             </form>
 
-            <ul class="quest-list" id="quest-list" aria-live="polite">
+            <div class="quest-tabs" role="tablist" aria-label="Quest status">
+              <button
+                class="quest-tab active"
+                id="active-quests-tab"
+                type="button"
+                role="tab"
+                aria-selected="true"
+                aria-controls="active-quest-list"
+                data-panel="active-quest-list"
+              >
+                Active <span id="active-quest-count">4</span>
+              </button>
+              <button
+                class="quest-tab"
+                id="completed-quests-tab"
+                type="button"
+                role="tab"
+                aria-selected="false"
+                aria-controls="completed-quest-list"
+                data-panel="completed-quest-list"
+              >
+                Completed <span id="completed-quest-count">0</span>
+              </button>
+            </div>
+
+            <div class="quest-log-lists">
+              <ul
+                class="quest-list"
+                id="active-quest-list"
+                role="tabpanel"
+                aria-labelledby="active-quests-tab"
+                aria-live="polite"
+                data-empty-message="No active quests. Add one above!"
+              >
               <li class="quest-item" data-xp="25" data-difficulty="medium">
                 <button class="quest-check" type="button" aria-label="Mark Review lecture notes complete">
                   <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 4 4L19 6" /></svg>
@@ -162,7 +195,17 @@
                 <span class="xp-reward">+10 XP</span>
                 <button class="delete-quest" type="button" aria-label="Delete Study vocabulary" hidden>×</button>
               </li>
-            </ul>
+              </ul>
+              <ul
+                class="quest-list"
+                id="completed-quest-list"
+                role="tabpanel"
+                aria-labelledby="completed-quests-tab"
+                aria-live="polite"
+                data-empty-message="Completed quests will appear here."
+                hidden
+              ></ul>
+            </div>
           </section>
 
           <section class="panel timer-panel" aria-labelledby="timer-title">

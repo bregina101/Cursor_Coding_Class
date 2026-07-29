@@ -1,7 +1,13 @@
 const questForm = document.querySelector("#quest-form");
 const questInput = document.querySelector("#quest-input");
 const questDifficulty = document.querySelector("#quest-difficulty");
-const questList = document.querySelector("#quest-list");
+const questLogLists = document.querySelector(".quest-log-lists");
+const activeQuestList = document.querySelector("#active-quest-list");
+const completedQuestList = document.querySelector("#completed-quest-list");
+const questLists = [activeQuestList, completedQuestList];
+const questTabs = [...document.querySelectorAll(".quest-tab")];
+const activeQuestCount = document.querySelector("#active-quest-count");
+const completedQuestCount = document.querySelector("#completed-quest-count");
 const questCount = document.querySelector("#quest-count");
 const dailyComplete = document.querySelector("#daily-complete");
 const dailyTotal = document.querySelector("#daily-total");
@@ -289,10 +295,43 @@ themeShopGrid.addEventListener("click", (event) => {
   }
 });
 
+function getAllQuestItems() {
+  return [...questLogLists.querySelectorAll(".quest-item")];
+}
+
+function activateQuestTab(panelId, moveFocus = false) {
+  questTabs.forEach((tab) => {
+    const isActive = tab.dataset.panel === panelId;
+    tab.classList.toggle("active", isActive);
+    tab.setAttribute("aria-selected", String(isActive));
+    tab.tabIndex = isActive ? 0 : -1;
+    if (isActive && moveFocus) tab.focus();
+  });
+
+  questLists.forEach((list) => {
+    list.hidden = list.id !== panelId;
+  });
+}
+
+questTabs.forEach((tab, index) => {
+  tab.addEventListener("click", () => activateQuestTab(tab.dataset.panel));
+  tab.addEventListener("keydown", (event) => {
+    if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) return;
+    event.preventDefault();
+
+    let nextIndex = index;
+    if (event.key === "ArrowLeft") nextIndex = (index - 1 + questTabs.length) % questTabs.length;
+    if (event.key === "ArrowRight") nextIndex = (index + 1) % questTabs.length;
+    if (event.key === "Home") nextIndex = 0;
+    if (event.key === "End") nextIndex = questTabs.length - 1;
+    activateQuestTab(questTabs[nextIndex].dataset.panel, true);
+  });
+});
+
 function saveState() {
   // Mapping an empty NodeList intentionally produces [] so clearing every quest
   // is a valid, persistent state.
-  const quests = [...questList.querySelectorAll(".quest-item")].map((item) => ({
+  const quests = getAllQuestItems().map((item) => ({
     title: item.querySelector(".quest-copy strong").textContent,
     detail: item.querySelector(".quest-copy span").textContent,
     difficulty: item.dataset.difficulty,
@@ -448,11 +487,14 @@ function addXp(amount) {
 }
 
 function updateQuestStats() {
-  const quests = [...questList.querySelectorAll(".quest-item")];
+  const quests = getAllQuestItems();
   const completed = quests.filter((item) => item.classList.contains("completed")).length;
+  const active = quests.length - completed;
   questCount.textContent = `${completed} / ${quests.length}`;
   dailyComplete.textContent = completed;
   dailyTotal.textContent = quests.length;
+  activeQuestCount.textContent = active;
+  completedQuestCount.textContent = completed;
 }
 
 function inferDifficulty(xp) {
@@ -566,7 +608,14 @@ function loadState() {
       const validQuests = saved.quests.filter(
         (quest) => quest && typeof quest.title === "string" && quest.title.trim(),
       );
-      questList.replaceChildren(...validQuests.map(createQuestElement));
+      const activeQuests = [];
+      const completedQuests = [];
+      validQuests.forEach((quest) => {
+        const item = createQuestElement(quest);
+        (quest.completed ? completedQuests : activeQuests).push(item);
+      });
+      activeQuestList.replaceChildren(...activeQuests);
+      completedQuestList.replaceChildren(...completedQuests);
     }
 
     if (
@@ -587,7 +636,8 @@ questForm.addEventListener("submit", (event) => {
   if (!title) return;
 
   const difficulty = questDifficulty.value;
-  questList.append(createQuestElement({ title, difficulty }));
+  activeQuestList.append(createQuestElement({ title, difficulty }));
+  activateQuestTab(activeQuestList.id);
   questInput.value = "";
   questDifficulty.value = "medium";
   questInput.focus();
@@ -613,9 +663,19 @@ function toggleQuestCompletion(item) {
     addXp(xpReward);
     playQuestCompleteEffect(item);
     showToast(`Quest complete! +${xpReward} XP`);
+    // Keep the success animation visible before moving the quest to its tab.
+    window.setTimeout(() => {
+      if (!item.isConnected || item.dataset.deleted === "true") return;
+      const destination = item.classList.contains("completed")
+        ? completedQuestList
+        : activeQuestList;
+      destination.append(item);
+      saveState();
+    }, 650);
   } else {
     state.totalQuests = Math.max(0, state.totalQuests - 1);
     addXp(-xpReward);
+    activeQuestList.append(item);
   }
 
   updateQuestStats();
@@ -625,6 +685,7 @@ function toggleQuestCompletion(item) {
 function deleteCompletedQuest(item) {
   if (!item.classList.contains("completed")) return;
 
+  item.dataset.deleted = "true";
   item.style.opacity = "0";
   item.style.transform = "translateX(12px)";
   window.setTimeout(() => {
@@ -634,7 +695,7 @@ function deleteCompletedQuest(item) {
   }, 180);
 }
 
-questList.addEventListener("click", (event) => {
+questLogLists.addEventListener("click", (event) => {
   const item = event.target.closest(".quest-item");
   if (!item) return;
 
@@ -891,6 +952,7 @@ document.querySelector(".eyebrow").textContent = new Intl.DateTimeFormat("en-US"
 
 loadState();
 loadTheme();
+activateQuestTab(activeQuestList.id);
 updateQuestStats();
 updateProgress();
 renderShop();
