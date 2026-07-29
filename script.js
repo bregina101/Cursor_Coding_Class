@@ -17,6 +17,10 @@ const totalXpEarned = document.querySelector("#total-xp-earned");
 const questsDone = document.querySelector("#quests-done");
 const toast = document.querySelector("#toast");
 const themeSelect = document.querySelector("#theme-select");
+const tokenWallet = document.querySelector(".token-wallet");
+const tokenBalanceHeader = document.querySelector("#token-balance-header");
+const shopTokenBalance = document.querySelector("#shop-token-balance");
+const themeShopGrid = document.querySelector("#theme-shop-grid");
 
 const timerDisplay = document.querySelector("#timer-display");
 const timerLabel = document.querySelector("#timer-label");
@@ -31,18 +35,59 @@ const TIMER_CIRCUMFERENCE = 2 * Math.PI * 104;
 const XP_PER_LEVEL = 100;
 const STORAGE_KEY = "studyQuestState";
 const THEME_STORAGE_KEY = "studyQuestTheme";
-const STORAGE_VERSION = 2;
+const STORAGE_VERSION = 3;
 const MAX_QUEST_TITLE_LENGTH = 80;
 const MAX_QUEST_DETAIL_LENGTH = 120;
+const DEFAULT_THEME = "cyberpunk";
 const DIFFICULTIES = {
   easy: { label: "Easy", xp: 10 },
   medium: { label: "Medium", xp: 25 },
   hard: { label: "Hard", xp: 50 },
 };
+const THEMES = {
+  cyberpunk: {
+    label: "Cyberpunk Dark",
+    tier: "Starter",
+    price: 0,
+    description: "The original neon command center.",
+    colors: ["#080a11", "#2ee9d1", "#9d6cff"],
+  },
+  retro: {
+    label: "Retro 8-Bit",
+    tier: "Standard",
+    price: 1,
+    description: "Pixel edges, arcade green, and hot magenta.",
+    colors: ["#11091f", "#4dfc8d", "#ff4fd8"],
+  },
+  pastel: {
+    label: "Pastel Anime",
+    tier: "Rare",
+    price: 2,
+    description: "Soft skies and dreamy study energy.",
+    colors: ["#fff5fb", "#20aaa8", "#8a68d2"],
+  },
+  arcade: {
+    label: "Deep Sea Arcade",
+    tier: "Epic",
+    price: 4,
+    description: "Dive into electric blue focus mode.",
+    colors: ["#031922", "#3de6ff", "#3274ff"],
+  },
+  celestial: {
+    label: "Celestial Gold",
+    tier: "Legendary",
+    price: 10,
+    description: "A cosmic vault reserved for study legends.",
+    colors: ["#110d20", "#ffd76a", "#d38cff"],
+  },
+};
 
 let state = {
   totalXp: 0,
   level: 1,
+  highestLevelReached: 1,
+  tokens: 0,
+  purchasedThemes: [DEFAULT_THEME],
   totalQuests: 0,
   sessions: 3,
 };
@@ -115,9 +160,26 @@ function showToast(message) {
   toastTimeout = window.setTimeout(() => toast.classList.remove("show"), 2200);
 }
 
+function getOwnedThemeIds() {
+  return state.purchasedThemes.filter((theme) => THEMES[theme]);
+}
+
+function renderThemeOptions() {
+  const activeTheme = document.body.dataset.theme;
+  const options = getOwnedThemeIds().map((themeId) => {
+    const option = document.createElement("option");
+    option.value = themeId;
+    option.textContent = THEMES[themeId].label;
+    return option;
+  });
+
+  themeSelect.replaceChildren(...options);
+  themeSelect.value = getOwnedThemeIds().includes(activeTheme) ? activeTheme : DEFAULT_THEME;
+}
+
 function applyTheme(theme, persist = true) {
-  const themes = ["cyberpunk", "retro", "pastel"];
-  const selectedTheme = themes.includes(theme) ? theme : "cyberpunk";
+  const selectedTheme =
+    THEMES[theme] && getOwnedThemeIds().includes(theme) ? theme : DEFAULT_THEME;
   document.body.dataset.theme = selectedTheme;
   themeSelect.value = selectedTheme;
 
@@ -127,10 +189,98 @@ function applyTheme(theme, persist = true) {
 }
 
 function loadTheme() {
-  applyTheme(readStorage(THEME_STORAGE_KEY) || "cyberpunk", false);
+  renderThemeOptions();
+  applyTheme(readStorage(THEME_STORAGE_KEY) || DEFAULT_THEME, false);
 }
 
 themeSelect.addEventListener("change", () => applyTheme(themeSelect.value));
+
+function updateTokenDisplays() {
+  tokenBalanceHeader.textContent = state.tokens;
+  shopTokenBalance.textContent = state.tokens;
+  tokenWallet.setAttribute(
+    "aria-label",
+    `Open theme shop, ${state.tokens} ${state.tokens === 1 ? "token" : "tokens"} available`,
+  );
+}
+
+function createThemeCard(themeId, theme) {
+  const isOwned = state.purchasedThemes.includes(themeId);
+  const canAfford = state.tokens >= theme.price;
+  const card = document.createElement("article");
+  card.className = "theme-card";
+  card.dataset.tier = theme.tier.toLowerCase();
+
+  const preview = document.createElement("div");
+  preview.className = "theme-preview";
+  preview.setAttribute("aria-hidden", "true");
+  theme.colors.forEach((color) => {
+    const swatch = document.createElement("span");
+    swatch.style.background = color;
+    preview.append(swatch);
+  });
+
+  const tier = document.createElement("span");
+  tier.className = "theme-tier";
+  tier.textContent = theme.tier;
+  const title = document.createElement("h3");
+  title.textContent = theme.label;
+  const description = document.createElement("p");
+  description.textContent = theme.description;
+
+  const purchaseButton = document.createElement("button");
+  purchaseButton.type = "button";
+  purchaseButton.dataset.themeId = themeId;
+
+  if (isOwned) {
+    purchaseButton.className = "theme-owned";
+    purchaseButton.disabled = true;
+    purchaseButton.textContent = "Owned";
+  } else {
+    purchaseButton.className = "theme-purchase";
+    purchaseButton.disabled = !canAfford;
+    purchaseButton.textContent = canAfford ? `Unlock · ◆ ${theme.price}` : `Need ◆ ${theme.price}`;
+    purchaseButton.setAttribute(
+      "aria-label",
+      `${canAfford ? "Purchase" : "Not enough tokens for"} ${theme.label}, ${theme.price} tokens`,
+    );
+  }
+
+  card.append(preview, tier, title, description, purchaseButton);
+  return card;
+}
+
+function renderShop() {
+  updateTokenDisplays();
+  const shopThemes = Object.entries(THEMES)
+    .filter(([themeId]) => themeId !== DEFAULT_THEME)
+    .map(([themeId, theme]) => createThemeCard(themeId, theme));
+  themeShopGrid.replaceChildren(...shopThemes);
+}
+
+function purchaseTheme(themeId) {
+  const theme = THEMES[themeId];
+  if (!theme || themeId === DEFAULT_THEME || state.purchasedThemes.includes(themeId)) return;
+
+  if (state.tokens < theme.price) {
+    showToast(`You need ${theme.price - state.tokens} more tokens for ${theme.label}.`);
+    return;
+  }
+
+  state.tokens -= theme.price;
+  state.purchasedThemes.push(themeId);
+  saveState();
+  renderShop();
+  renderThemeOptions();
+  showToast(`${theme.label} unlocked! Find it in the theme menu.`);
+}
+
+themeShopGrid.addEventListener("click", (event) => {
+  const purchaseButton = event.target.closest(".theme-purchase");
+  if (purchaseButton) {
+    purchaseTheme(purchaseButton.dataset.themeId);
+  }
+});
 
 function saveState() {
   // Mapping an empty NodeList intentionally produces [] so clearing every quest
@@ -147,7 +297,10 @@ function saveState() {
     JSON.stringify({
       version: STORAGE_VERSION,
       level: state.level,
+      highestLevelReached: state.highestLevelReached,
       totalXp: state.totalXp,
+      tokens: state.tokens,
+      purchasedThemes: getOwnedThemeIds(),
       totalQuests: state.totalQuests,
       sessions: state.sessions,
       quests,
@@ -184,14 +337,21 @@ function updateProgress() {
   document.querySelector(".xp-footer > span:first-child").lastChild.textContent = ` to Level ${state.level + 1}`;
 }
 
-function showLevelUpCelebration(level) {
+function showLevelUpCelebration(level, tokensEarned = 0) {
   document.querySelector(".level-up-overlay")?.remove();
 
   const overlay = document.createElement("div");
   overlay.className = "level-up-overlay";
   overlay.setAttribute("role", "dialog");
   overlay.setAttribute("aria-modal", "true");
-  overlay.setAttribute("aria-label", `Level up! You reached Level ${level} ${getRank(level)}`);
+  overlay.setAttribute(
+    "aria-label",
+    `Level up! You reached Level ${level} ${getRank(level)}${
+      tokensEarned
+        ? ` and earned ${tokensEarned} theme ${tokensEarned === 1 ? "token" : "tokens"}`
+        : ""
+    }`,
+  );
 
   const card = document.createElement("div");
   card.className = "level-up-card";
@@ -206,12 +366,18 @@ function showLevelUpCelebration(level) {
   const heading = document.createElement("h2");
   heading.textContent = `Level ${level} ${getRank(level)}`;
   const message = document.createElement("p");
-  message.textContent = "Your focus is getting stronger. Keep the streak alive!";
+  message.textContent = tokensEarned
+    ? "Your focus is getting stronger—and your theme collection can too."
+    : "Your focus is getting stronger. Keep the streak alive!";
+  const tokenReward = document.createElement("div");
+  tokenReward.className = "level-token-reward";
+  tokenReward.textContent = `◆ +${tokensEarned} theme ${tokensEarned === 1 ? "token" : "tokens"}`;
+  tokenReward.hidden = tokensEarned === 0;
   const continueButton = document.createElement("button");
   continueButton.type = "button";
   continueButton.textContent = "Continue the quest";
 
-  card.append(emblem, eyebrow, heading, message, continueButton);
+  card.append(emblem, eyebrow, heading, message, tokenReward, continueButton);
   overlay.append(card);
 
   const colors = ["#2ee9d1", "#9d6cff", "#ffc857", "#ff6d8a", "#f3f5fb"];
@@ -262,11 +428,15 @@ function addXp(amount) {
     ? Math.floor(Math.max(0, currentXp + xpChange))
     : currentXp;
   state.level = Math.floor(state.totalXp / XP_PER_LEVEL) + 1;
+  const tokensEarned = Math.max(0, state.level - state.highestLevelReached);
+  state.highestLevelReached = Math.max(state.highestLevelReached, state.level);
+  state.tokens += tokensEarned;
   updateProgress();
+  renderShop();
 
   if (state.level > previousLevel) {
     playLevelUpSound();
-    showLevelUpCelebration(state.level);
+    showLevelUpCelebration(state.level, tokensEarned);
   }
 }
 
@@ -358,9 +528,29 @@ function loadState() {
     const savedTotalXp = Number(saved.totalXp);
     const hasCurrentLevelData = Number.isFinite(savedTotalXp) && savedTotalXp >= 0;
     const totalXp = hasCurrentLevelData ? Math.floor(savedTotalXp) : 0;
+    const level = Math.floor(totalXp / XP_PER_LEVEL) + 1;
+    const savedTheme = readStorage(THEME_STORAGE_KEY);
+    const purchasedThemes = new Set(
+      Array.isArray(saved.purchasedThemes)
+        ? saved.purchasedThemes.filter((themeId) => THEMES[themeId])
+        : [],
+    );
+    purchasedThemes.add(DEFAULT_THEME);
+
+    // Existing users keep any theme they selected before the shop existed.
+    if (THEMES[savedTheme]) {
+      purchasedThemes.add(savedTheme);
+    }
+
     state = {
       totalXp,
-      level: Math.floor(totalXp / XP_PER_LEVEL) + 1,
+      level,
+      highestLevelReached: Math.max(
+        level,
+        toNonNegativeInteger(saved.highestLevelReached, level),
+      ),
+      tokens: toNonNegativeInteger(saved.tokens),
+      purchasedThemes: [...purchasedThemes],
       totalQuests: hasCurrentLevelData ? toNonNegativeInteger(saved.totalQuests) : 0,
       sessions: toNonNegativeInteger(saved.sessions, state.sessions),
     };
@@ -372,7 +562,11 @@ function loadState() {
       questList.replaceChildren(...validQuests.map(createQuestElement));
     }
 
-    if (!hasCurrentLevelData) {
+    if (
+      !hasCurrentLevelData ||
+      saved.version !== STORAGE_VERSION ||
+      !Array.isArray(saved.purchasedThemes)
+    ) {
       saveState();
     }
   } catch {
@@ -688,8 +882,9 @@ document.querySelector(".eyebrow").textContent = new Intl.DateTimeFormat("en-US"
   day: "numeric",
 }).format(new Date());
 
-loadTheme();
 loadState();
+loadTheme();
 updateQuestStats();
 updateProgress();
+renderShop();
 updateTimerDisplay();

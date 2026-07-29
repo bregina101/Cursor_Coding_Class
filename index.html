@@ -34,6 +34,11 @@
         </a>
 
         <div class="header-meta">
+          <a class="token-wallet" href="#theme-shop" aria-label="Open theme shop, 0 tokens available">
+            <span aria-hidden="true">◆</span>
+            <strong id="token-balance-header">0</strong>
+            <small>tokens</small>
+          </a>
           <label class="theme-switcher" for="theme-select">
             <svg viewBox="0 0 24 24" aria-hidden="true">
               <path d="M12 3a9 9 0 1 0 0 18h1.4a1.6 1.6 0 0 0 .5-3.1 1.6 1.6 0 0 1 .5-3.1H17a4 4 0 0 0 4-4A7.8 7.8 0 0 0 12 3Z" />
@@ -44,8 +49,6 @@
             <span class="sr-only">Choose a visual theme</span>
             <select id="theme-select" aria-label="Visual theme">
               <option value="cyberpunk">Cyberpunk Dark</option>
-              <option value="retro">Retro 8-Bit</option>
-              <option value="pastel">Pastel Anime</option>
             </select>
           </label>
           <div class="streak" title="Current study streak">
@@ -277,6 +280,32 @@
               </div>
               <span>3 / 5</span>
             </div>
+          </section>
+
+          <section class="panel shop-panel" id="theme-shop" aria-labelledby="shop-title">
+            <div class="panel-heading shop-heading">
+              <div class="heading-group">
+                <span class="section-icon violet" aria-hidden="true">
+                  <svg viewBox="0 0 24 24">
+                    <path d="M4 8h16l-1 12H5L4 8Z" />
+                    <path d="M9 8V6a3 3 0 0 1 6 0v2" />
+                  </svg>
+                </span>
+                <div>
+                  <p>Unlock your style</p>
+                  <h2 id="shop-title">Theme Shop</h2>
+                </div>
+              </div>
+              <div class="shop-balance" aria-live="polite">
+                <span aria-hidden="true">◆</span>
+                <strong id="shop-token-balance">0</strong>
+                <small>tokens</small>
+              </div>
+            </div>
+            <p class="shop-intro">
+              Earn one token every time you level up, then collect themes from Standard to Legendary.
+            </p>
+            <div class="shop-grid" id="theme-shop-grid" aria-live="polite"></div>
           </section>
         </div>
       </main>
