@@ -161,6 +161,77 @@ body[data-theme="arcade"] .timer-ring {
   filter: drop-shadow(0 0 11px rgba(61, 230, 255, 0.28));
 }
 
+body[data-theme="mario"] {
+  color-scheme: light;
+  --bg: #5c94fc;
+  --surface: rgba(255, 248, 218, 0.95);
+  --surface-2: #fff3c4;
+  --border: rgba(119, 61, 24, 0.28);
+  --muted: #76654d;
+  --text: #332519;
+  --cyan: #e52521;
+  --violet: #43b047;
+  --amber: #d99b00;
+  --danger: #c51f1a;
+  --radius: 6px;
+  --font-display: "Courier New", monospace;
+  --font-body: "Courier New", monospace;
+  background:
+    linear-gradient(180deg, #5c94fc 0 58%, #82c94e 58% 64%, #bd6b2d 64% 100%);
+  background-attachment: fixed;
+}
+
+body[data-theme="mario"]::before {
+  background-image:
+    linear-gradient(90deg, rgba(255, 255, 255, 0.16) 50%, transparent 50%),
+    linear-gradient(rgba(255, 255, 255, 0.16) 50%, transparent 50%);
+  background-position: 0 0, 12px 12px;
+  background-size: 24px 24px;
+  mask-image: linear-gradient(to bottom, black, transparent 58%);
+}
+
+body[data-theme="mario"] .panel {
+  border: 2px solid rgba(119, 61, 24, 0.32);
+  background: linear-gradient(145deg, rgba(255, 250, 226, 0.97), rgba(255, 239, 185, 0.97));
+  box-shadow: 5px 5px 0 rgba(89, 46, 20, 0.24);
+}
+
+body[data-theme="mario"] :is(.brand-mark, .section-icon, .quest-item, .add-quest input, .add-quest select, .add-quest button, .mode-switch, .primary-button, .timer-control-button, .level-badge, .stats-grid article, .achievement, .theme-card) {
+  border-radius: 4px;
+}
+
+body[data-theme="mario"] :is(.daily-status, .quest-item, .stats-grid article, .achievement, .timer-control-button, .theme-card) {
+  border-color: rgba(119, 61, 24, 0.18);
+  background: rgba(255, 255, 255, 0.48);
+}
+
+body[data-theme="mario"] :is(.add-quest input, .add-quest select, .mode-switch) {
+  border-color: rgba(119, 61, 24, 0.22);
+  color: var(--text);
+  background: rgba(255, 255, 255, 0.72);
+}
+
+body[data-theme="mario"] .hero h1 {
+  text-shadow: 2px 2px 0 rgba(255, 255, 255, 0.45);
+}
+
+body[data-theme="mario"] .primary-button {
+  border-color: #b51a17;
+  background: linear-gradient(180deg, #f0443f, #d51f1b);
+  box-shadow: 0 5px 0 rgba(117, 24, 19, 0.3);
+}
+
+body[data-theme="mario"] .avatar {
+  color: #fff;
+  background: linear-gradient(145deg, #ed3631, #b91815);
+}
+
+body[data-theme="mario"] .level-up-card,
+body[data-theme="mario"] .focus-complete-popup {
+  color: var(--text);
+  background: linear-gradient(145deg, #fffbe8, #ffe9a4);
+}
+
 body[data-theme="celestial"] {
   --bg: #110d20;
   --surface: rgba(29, 22, 51, 0.94);
@@ -1294,6 +1365,18 @@ a {
 .theme-card[data-tier="epic"] .theme-tier {
   color: #6aa8ff;
   background: rgba(71, 125, 255, 0.11);
+}
+
+.theme-card[data-tier="gold"] {
+  border-color: rgba(251, 208, 0, 0.24);
+  background:
+    radial-gradient(circle at 80% 0, rgba(251, 208, 0, 0.09), transparent 55%),
+    rgba(255, 255, 255, 0.018);
+}
+
+.theme-card[data-tier="gold"] .theme-tier {
+  color: #f4bd25;
+  background: rgba(251, 208, 0, 0.1);
 }
 
 .theme-card[data-tier="legendary"] .theme-tier {

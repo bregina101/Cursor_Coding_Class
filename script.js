@@ -73,6 +73,13 @@ const THEMES = {
     description: "Dive into electric blue focus mode.",
     colors: ["#031922", "#3de6ff", "#3274ff"],
   },
+  mario: {
+    label: "Nintendo Mario Bros Gold",
+    tier: "Gold",
+    price: 4,
+    description: "Coin gold, power-up red, and bright Mushroom Kingdom skies.",
+    colors: ["#5c94fc", "#e52521", "#fbd000"],
+  },
   celestial: {
     label: "Celestial Gold",
     tier: "Legendary",
