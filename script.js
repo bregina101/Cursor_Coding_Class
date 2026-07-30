@@ -104,6 +104,24 @@ const GAMES = {
     price: 4,
     description: "Collect every light shard in a pitch-black maze while roaming enemies hunt you.",
   },
+  floatPlatformer: {
+    label: "Minimalist Platformer",
+    tier: "Arcade",
+    price: 4,
+    description: "Float a tiny ghost across static platforms to reach and scare the rooftop target.",
+  },
+  verticalHopper: {
+    label: "Endless Vertical Hopper",
+    tier: "Arcade",
+    price: 4,
+    description: "Steer an auto-bouncing hero up an endless tower. Miss once and instantly restart.",
+  },
+  brickBreaker: {
+    label: "Paddle & Brick Breaker",
+    tier: "Arcade",
+    price: 4,
+    description: "Break every block and catch random expand or shrink paddle modifiers.",
+  },
 };
 const DARK_MAZE_MAP = [
   "#############",
@@ -331,11 +349,20 @@ function createGameCard(gameId, game) {
   card.className = "game-card";
 
   const preview = document.createElement("div");
-  preview.className = "game-preview";
+  preview.className = `game-preview game-preview-${gameId}`;
   preview.setAttribute("aria-hidden", "true");
   // Trusted static preview markup; no user-controlled values are interpolated.
-  preview.innerHTML =
-    '<span class="preview-light"></span><span class="preview-player"></span><span class="preview-shard"></span><span class="preview-enemy"></span>';
+  const previewMarkup = {
+    darkMaze:
+      '<span class="preview-light"></span><span class="preview-player"></span><span class="preview-shard"></span><span class="preview-enemy"></span>',
+    floatPlatformer:
+      '<span class="preview-platform p1"></span><span class="preview-platform p2"></span><span class="preview-platform p3"></span><span class="preview-ghost">●</span><span class="preview-target">!</span>',
+    verticalHopper:
+      '<span class="preview-hop-platform h1"></span><span class="preview-hop-platform h2"></span><span class="preview-hop-platform h3"></span><span class="preview-hopper">◆</span>',
+    brickBreaker:
+      '<span class="preview-bricks"></span><span class="preview-ball"></span><span class="preview-paddle"></span><span class="preview-modifier">↔</span>',
+  };
+  preview.innerHTML = previewMarkup[gameId];
 
   const tier = document.createElement("span");
   tier.className = "game-tier";
@@ -396,9 +423,14 @@ gameShopGrid.addEventListener("click", (event) => {
   }
 
   const playButton = event.target.closest(".game-play");
-  if (playButton?.dataset.gameId === "darkMaze") {
-    openDarkMaze();
-  }
+  if (!playButton) return;
+  const launchers = {
+    darkMaze: openDarkMaze,
+    floatPlatformer: openMinimalistPlatformer,
+    verticalHopper: openVerticalHopper,
+    brickBreaker: openBrickBreaker,
+  };
+  launchers[playButton.dataset.gameId]?.();
 });
 
 function activateStoreTab(panelId, moveFocus = false) {
@@ -1076,6 +1108,7 @@ function closeDarkMaze() {
 }
 
 function openDarkMaze() {
+  closeArcadeGame();
   closeDarkMaze();
 
   const overlay = document.createElement("div");
@@ -1189,6 +1222,706 @@ function openDarkMaze() {
   restartButton.addEventListener("click", () => resetDarkMaze(activeMazeGame));
   document.addEventListener("keydown", keyHandler);
   resetDarkMaze(activeMazeGame);
+}
+
+let activeArcadeGame = null;
+
+function closeArcadeGame() {
+  if (!activeArcadeGame) return;
+  window.cancelAnimationFrame(activeArcadeGame.animationFrame);
+  document.removeEventListener("keydown", activeArcadeGame.keyDownHandler);
+  document.removeEventListener("keyup", activeArcadeGame.keyUpHandler);
+  activeArcadeGame.destroy?.();
+  activeArcadeGame.overlay.remove();
+  activeArcadeGame = null;
+}
+
+function launchArcadeGame({
+  title,
+  instructions,
+  width,
+  height,
+  controls = ["left", "right"],
+  createController,
+}) {
+  closeDarkMaze();
+  closeArcadeGame();
+
+  const overlay = document.createElement("div");
+  overlay.className = "game-modal-overlay";
+  overlay.setAttribute("role", "dialog");
+  overlay.setAttribute("aria-modal", "true");
+  overlay.setAttribute("aria-label", title);
+
+  const modal = document.createElement("div");
+  modal.className = "game-modal arcade-game-modal";
+  const header = document.createElement("div");
+  header.className = "game-modal-header";
+  const headingGroup = document.createElement("div");
+  const eyebrow = document.createElement("span");
+  eyebrow.textContent = "Break game";
+  const heading = document.createElement("h2");
+  heading.textContent = title;
+  headingGroup.append(eyebrow, heading);
+  const closeButton = document.createElement("button");
+  closeButton.className = "game-close";
+  closeButton.type = "button";
+  closeButton.setAttribute("aria-label", `Close ${title}`);
+  closeButton.textContent = "×";
+  header.append(headingGroup, closeButton);
+
+  const status = document.createElement("p");
+  status.className = "game-status";
+  status.setAttribute("aria-live", "polite");
+  const canvas = document.createElement("canvas");
+  canvas.className = "arcade-canvas";
+  canvas.width = width;
+  canvas.height = height;
+  canvas.tabIndex = 0;
+  canvas.setAttribute("aria-label", `${title}. ${instructions}`);
+
+  const touchControls = document.createElement("div");
+  touchControls.className = "arcade-controls";
+  const labels = { left: "←", right: "→", action: "↑" };
+  controls.forEach((control) => {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.dataset.control = control;
+    button.setAttribute("aria-label", control === "action" ? "Float or launch" : `Move ${control}`);
+    button.textContent = labels[control];
+    touchControls.append(button);
+  });
+
+  const footer = document.createElement("div");
+  footer.className = "game-modal-footer";
+  const help = document.createElement("p");
+  help.textContent = instructions;
+  const restartButton = document.createElement("button");
+  restartButton.type = "button";
+  restartButton.textContent = "Restart";
+  footer.append(help, restartButton);
+
+  modal.append(header, status, canvas, touchControls, footer);
+  overlay.append(modal);
+  document.body.append(overlay);
+
+  const game = {
+    overlay,
+    canvas,
+    context: canvas.getContext("2d"),
+    status,
+    keys: new Set(),
+    animationFrame: null,
+    lastFrame: performance.now(),
+    setStatus(message) {
+      status.textContent = message;
+    },
+  };
+
+  const keyMap = {
+    ArrowLeft: "left",
+    a: "left",
+    A: "left",
+    ArrowRight: "right",
+    d: "right",
+    D: "right",
+    ArrowUp: "action",
+    w: "action",
+    W: "action",
+    " ": "action",
+  };
+  game.keyDownHandler = (event) => {
+    if (event.key === "Escape") {
+      closeArcadeGame();
+      return;
+    }
+    const control = keyMap[event.key];
+    if (!control) return;
+    event.preventDefault();
+    game.keys.add(control);
+  };
+  game.keyUpHandler = (event) => {
+    const control = keyMap[event.key];
+    if (control) game.keys.delete(control);
+  };
+
+  touchControls.querySelectorAll("button").forEach((button) => {
+    const control = button.dataset.control;
+    button.addEventListener("pointerdown", (event) => {
+      event.preventDefault();
+      game.keys.add(control);
+      canvas.focus();
+    });
+    ["pointerup", "pointercancel", "pointerleave"].forEach((eventName) => {
+      button.addEventListener(eventName, () => game.keys.delete(control));
+    });
+  });
+
+  Object.assign(game, createController(game));
+  activeArcadeGame = game;
+  closeButton.addEventListener("click", closeArcadeGame);
+  overlay.addEventListener("click", (event) => {
+    if (event.target === overlay) closeArcadeGame();
+  });
+  restartButton.addEventListener("click", () => {
+    game.keys.clear();
+    game.reset();
+    canvas.focus();
+  });
+  document.addEventListener("keydown", game.keyDownHandler);
+  document.addEventListener("keyup", game.keyUpHandler);
+
+  game.reset();
+  const frame = (timestamp) => {
+    if (activeArcadeGame !== game) return;
+    const delta = Math.min((timestamp - game.lastFrame) / 1000, 0.034);
+    game.lastFrame = timestamp;
+    game.update(delta);
+    game.draw();
+    game.animationFrame = window.requestAnimationFrame(frame);
+  };
+  game.animationFrame = window.requestAnimationFrame(frame);
+  canvas.focus();
+}
+
+function openMinimalistPlatformer() {
+  launchArcadeGame({
+    title: "Minimalist Platformer",
+    instructions: "Move with ← → or A D. Hold ↑, W, or Space to float toward the glowing target.",
+    width: 480,
+    height: 320,
+    controls: ["left", "action", "right"],
+    createController(game) {
+      const platforms = [
+        { x: 0, y: 292, width: 105, height: 20 },
+        { x: 125, y: 254, width: 80, height: 14 },
+        { x: 225, y: 210, width: 76, height: 14 },
+        { x: 325, y: 166, width: 72, height: 14 },
+        { x: 215, y: 120, width: 76, height: 14 },
+        { x: 330, y: 78, width: 115, height: 14 },
+      ];
+      const target = { x: 414, y: 42, width: 22, height: 32 };
+      let player;
+      let won;
+
+      function reset() {
+        player = { x: 35, y: 264, width: 20, height: 25, vx: 0, vy: 0 };
+        won = false;
+        game.setStatus("Float to the rooftop target. Falling resets the run.");
+      }
+
+      function update(delta) {
+        if (won) return;
+        const direction = Number(game.keys.has("right")) - Number(game.keys.has("left"));
+        player.vx = direction * 135;
+        player.vy += 115 * delta;
+        if (game.keys.has("action")) player.vy -= 255 * delta;
+        player.vy = Math.max(-105, Math.min(125, player.vy));
+
+        const previousBottom = player.y + player.height;
+        player.x = Math.max(0, Math.min(480 - player.width, player.x + player.vx * delta));
+        player.y += player.vy * delta;
+
+        if (player.vy >= 0) {
+          platforms.forEach((platform) => {
+            const overlapsX =
+              player.x + player.width > platform.x && player.x < platform.x + platform.width;
+            const crossedTop =
+              previousBottom <= platform.y && player.y + player.height >= platform.y;
+            if (overlapsX && crossedTop) {
+              player.y = platform.y - player.height;
+              player.vy = 0;
+            }
+          });
+        }
+
+        const reachedTarget =
+          player.x < target.x + target.width &&
+          player.x + player.width > target.x &&
+          player.y < target.y + target.height &&
+          player.y + player.height > target.y;
+        if (reachedTarget) {
+          won = true;
+          playQuestCompleteSound();
+          game.setStatus("Target scared! Minimalist mission complete.");
+        } else if (player.y > 330) {
+          reset();
+          game.setStatus("You drifted into the void—instant restart.");
+        }
+      }
+
+      function draw() {
+        const context = game.context;
+        const gradient = context.createLinearGradient(0, 0, 0, 320);
+        gradient.addColorStop(0, "#17132a");
+        gradient.addColorStop(1, "#090b16");
+        context.fillStyle = gradient;
+        context.fillRect(0, 0, 480, 320);
+
+        context.fillStyle = "rgba(255,255,255,.06)";
+        for (let index = 0; index < 28; index += 1) {
+          context.fillRect((index * 73) % 480, (index * 47) % 250, 2, 2);
+        }
+        platforms.forEach((platform) => {
+          context.fillStyle = "#6254a8";
+          context.fillRect(platform.x, platform.y, platform.width, platform.height);
+          context.fillStyle = "#9d8cff";
+          context.fillRect(platform.x, platform.y, platform.width, 3);
+        });
+
+        context.fillStyle = "#ffc857";
+        context.shadowColor = "#ffc857";
+        context.shadowBlur = 12;
+        context.fillRect(target.x, target.y, target.width, target.height);
+        context.shadowBlur = 0;
+        context.fillStyle = "#281d08";
+        context.font = "700 17px sans-serif";
+        context.textAlign = "center";
+        context.fillText("!", target.x + target.width / 2, target.y + 23);
+
+        context.fillStyle = won ? "#ffc857" : "#e8e5ff";
+        context.shadowColor = "#9d8cff";
+        context.shadowBlur = 12;
+        context.beginPath();
+        context.arc(player.x + 10, player.y + 10, 10, Math.PI, 0);
+        context.lineTo(player.x + 20, player.y + 23);
+        context.lineTo(player.x + 15, player.y + 19);
+        context.lineTo(player.x + 10, player.y + 24);
+        context.lineTo(player.x + 5, player.y + 19);
+        context.lineTo(player.x, player.y + 23);
+        context.closePath();
+        context.fill();
+        context.shadowBlur = 0;
+        context.fillStyle = "#2a2442";
+        context.fillRect(player.x + 5, player.y + 8, 3, 4);
+        context.fillRect(player.x + 13, player.y + 8, 3, 4);
+
+        if (won) {
+          context.fillStyle = "rgba(5, 6, 14, .72)";
+          context.fillRect(0, 132, 480, 56);
+          context.fillStyle = "#ffc857";
+          context.font = "700 20px Space Grotesk, sans-serif";
+          context.textAlign = "center";
+          context.fillText("TARGET SCARED!", 240, 166);
+        }
+      }
+
+      return {
+        reset,
+        update,
+        draw,
+        getState: () => ({ player: { ...player }, won }),
+        target,
+        platforms,
+      };
+    },
+  });
+}
+
+function openVerticalHopper() {
+  launchArcadeGame({
+    title: "Endless Vertical Hopper",
+    instructions: "The hopper bounces automatically. Steer with ← → or A D and never miss a platform.",
+    width: 360,
+    height: 480,
+    controls: ["left", "right"],
+    createController(game) {
+      let player;
+      let platforms;
+      let score = 0;
+      let best = 0;
+      let resets = 0;
+
+      function makePlatform(y, x = 20 + Math.random() * 250) {
+        return { x, y, width: 78, height: 11 };
+      }
+
+      function reset() {
+        best = Math.max(best, Math.floor(score / 10));
+        score = 0;
+        player = { x: 170, y: 395, width: 20, height: 24, vx: 0, vy: -335 };
+        platforms = [
+          makePlatform(430, 140),
+          makePlatform(355, 35),
+          makePlatform(285, 220),
+          makePlatform(215, 105),
+          makePlatform(145, 248),
+          makePlatform(75, 45),
+        ];
+        game.setStatus(`Height: 0 · Best: ${best}${resets ? " · Instant retry!" : ""}`);
+      }
+
+      function update(delta) {
+        const direction = Number(game.keys.has("right")) - Number(game.keys.has("left"));
+        player.vx = direction * 175;
+        player.x += player.vx * delta;
+        if (player.x + player.width < 0) player.x = 360;
+        if (player.x > 360) player.x = -player.width;
+
+        const previousBottom = player.y + player.height;
+        player.vy += 760 * delta;
+        player.y += player.vy * delta;
+
+        if (player.vy > 0) {
+          for (const platform of platforms) {
+            const overlapsX =
+              player.x + player.width > platform.x && player.x < platform.x + platform.width;
+            const crossedTop =
+              previousBottom <= platform.y && player.y + player.height >= platform.y;
+            if (overlapsX && crossedTop) {
+              player.y = platform.y - player.height;
+              player.vy = -335;
+              playSound([{ frequency: 440, start: 0, duration: 0.07 }], {
+                type: "square",
+                volume: 0.025,
+              });
+              break;
+            }
+          }
+        }
+
+        if (player.y < 170) {
+          const shift = 170 - player.y;
+          player.y = 170;
+          score += shift;
+          platforms.forEach((platform) => {
+            platform.y += shift;
+          });
+          platforms = platforms.filter((platform) => platform.y < 500);
+          if (!platforms.length) platforms.push(makePlatform(80));
+          let highestY = Math.min(...platforms.map((platform) => platform.y));
+          while (highestY > 45) {
+            highestY -= 70 + Math.random() * 15;
+            platforms.push(makePlatform(highestY));
+          }
+          best = Math.max(best, Math.floor(score / 10));
+          game.setStatus(`Height: ${Math.floor(score / 10)} · Best: ${best}`);
+        }
+
+        if (player.y > 480) {
+          resets += 1;
+          reset();
+        }
+      }
+
+      function draw() {
+        const context = game.context;
+        const gradient = context.createLinearGradient(0, 0, 0, 480);
+        gradient.addColorStop(0, "#11295a");
+        gradient.addColorStop(1, "#090d20");
+        context.fillStyle = gradient;
+        context.fillRect(0, 0, 360, 480);
+        context.fillStyle = "rgba(255,255,255,.35)";
+        for (let index = 0; index < 34; index += 1) {
+          context.fillRect((index * 61) % 360, (index * 89 + score * 0.2) % 480, 2, 2);
+        }
+
+        platforms.forEach((platform, index) => {
+          context.fillStyle = index % 2 ? "#3de6ff" : "#9d6cff";
+          context.shadowColor = context.fillStyle;
+          context.shadowBlur = 7;
+          context.fillRect(platform.x, platform.y, platform.width, platform.height);
+          context.shadowBlur = 0;
+        });
+
+        context.fillStyle = "#ffc857";
+        context.shadowColor = "#ffc857";
+        context.shadowBlur = 10;
+        context.beginPath();
+        context.moveTo(player.x + player.width / 2, player.y);
+        context.lineTo(player.x + player.width, player.y + player.height / 2);
+        context.lineTo(player.x + player.width / 2, player.y + player.height);
+        context.lineTo(player.x, player.y + player.height / 2);
+        context.closePath();
+        context.fill();
+        context.shadowBlur = 0;
+
+        context.fillStyle = "rgba(5,8,18,.7)";
+        context.fillRect(10, 10, 108, 31);
+        context.fillStyle = "#e7faff";
+        context.font = "700 13px Space Grotesk, sans-serif";
+        context.textAlign = "left";
+        context.fillText(`HEIGHT ${Math.floor(score / 10)}`, 20, 31);
+      }
+
+      return {
+        reset,
+        update,
+        draw,
+        getState: () => ({
+          player: { ...player },
+          platforms: platforms.map((platform) => ({ ...platform })),
+          score,
+          best,
+          resets,
+        }),
+        forceMiss() {
+          player.y = 500;
+        },
+      };
+    },
+  });
+}
+
+function openBrickBreaker() {
+  launchArcadeGame({
+    title: "Paddle & Brick Breaker",
+    instructions: "Move the paddle with ← →, A D, or pointer. Catch ↔ drops—green expands, red shrinks.",
+    width: 480,
+    height: 360,
+    controls: ["left", "right"],
+    createController(game) {
+      const colors = ["#ff6d8a", "#ffc857", "#2ee9d1", "#6aa8ff", "#b47cff"];
+      let paddle;
+      let ball;
+      let blocks;
+      let modifiers;
+      let lives;
+      let score;
+      let won;
+
+      function makeBlocks() {
+        const result = [];
+        for (let row = 0; row < 5; row += 1) {
+          for (let column = 0; column < 8; column += 1) {
+            result.push({
+              x: 13 + column * 58,
+              y: 42 + row * 23,
+              width: 50,
+              height: 14,
+              color: colors[row],
+              alive: true,
+            });
+          }
+        }
+        return result;
+      }
+
+      function resetBall() {
+        ball = {
+          x: 240,
+          y: 292,
+          radius: 6,
+          vx: (Math.random() < 0.5 ? -1 : 1) * 155,
+          vy: -195,
+        };
+      }
+
+      function updateStatus(message = "") {
+        const remaining = blocks.filter((block) => block.alive).length;
+        game.setStatus(
+          message ||
+            `Blocks: ${40 - remaining} / 40 · Lives: ${lives} · Paddle: ${Math.round(paddle.width)}px`,
+        );
+      }
+
+      function reset() {
+        paddle = { x: 196, y: 330, width: 88, height: 12, speed: 245 };
+        blocks = makeBlocks();
+        modifiers = [];
+        lives = 3;
+        score = 0;
+        won = false;
+        resetBall();
+        updateStatus();
+      }
+
+      function applyModifier(modifier) {
+        if (modifier.type === "expand") {
+          paddle.width = Math.min(140, paddle.width + 28);
+          playSound([{ frequency: 760, start: 0, duration: 0.16 }], {
+            type: "sine",
+            volume: 0.07,
+          });
+          updateStatus("Expand modifier! Your paddle grew wider.");
+        } else {
+          paddle.width = Math.max(44, paddle.width - 24);
+          playSound([{ frequency: 190, start: 0, duration: 0.2 }], {
+            type: "square",
+            volume: 0.05,
+          });
+          updateStatus("Shrink modifier! Keep control of the smaller paddle.");
+        }
+        paddle.x = Math.min(paddle.x, 480 - paddle.width);
+      }
+
+      function update(delta) {
+        if (won) return;
+        const direction = Number(game.keys.has("right")) - Number(game.keys.has("left"));
+        paddle.x = Math.max(
+          0,
+          Math.min(480 - paddle.width, paddle.x + direction * paddle.speed * delta),
+        );
+
+        ball.x += ball.vx * delta;
+        ball.y += ball.vy * delta;
+        if (ball.x - ball.radius <= 0 && ball.vx < 0) {
+          ball.x = ball.radius;
+          ball.vx *= -1;
+        }
+        if (ball.x + ball.radius >= 480 && ball.vx > 0) {
+          ball.x = 480 - ball.radius;
+          ball.vx *= -1;
+        }
+        if (ball.y - ball.radius <= 0 && ball.vy < 0) {
+          ball.y = ball.radius;
+          ball.vy *= -1;
+        }
+
+        const hitsPaddle =
+          ball.vy > 0 &&
+          ball.y + ball.radius >= paddle.y &&
+          ball.y - ball.radius <= paddle.y + paddle.height &&
+          ball.x >= paddle.x &&
+          ball.x <= paddle.x + paddle.width;
+        if (hitsPaddle) {
+          ball.y = paddle.y - ball.radius;
+          const offset = (ball.x - (paddle.x + paddle.width / 2)) / (paddle.width / 2);
+          ball.vx = offset * 220;
+          ball.vy = -Math.max(180, Math.abs(ball.vy));
+        }
+
+        for (const block of blocks) {
+          if (
+            !block.alive ||
+            ball.x + ball.radius < block.x ||
+            ball.x - ball.radius > block.x + block.width ||
+            ball.y + ball.radius < block.y ||
+            ball.y - ball.radius > block.y + block.height
+          ) {
+            continue;
+          }
+          block.alive = false;
+          score += 1;
+          ball.vy *= -1;
+          if (Math.random() < 0.28) {
+            modifiers.push({
+              x: block.x + block.width / 2,
+              y: block.y + block.height,
+              vy: 90,
+              type: Math.random() < 0.5 ? "expand" : "shrink",
+            });
+          }
+          playSound([{ frequency: 300 + score * 8, start: 0, duration: 0.06 }], {
+            type: "square",
+            volume: 0.025,
+          });
+          updateStatus();
+          break;
+        }
+
+        modifiers.forEach((modifier) => {
+          modifier.y += modifier.vy * delta;
+          const caught =
+            modifier.y >= paddle.y &&
+            modifier.y <= paddle.y + paddle.height + 8 &&
+            modifier.x >= paddle.x &&
+            modifier.x <= paddle.x + paddle.width;
+          if (caught) {
+            modifier.caught = true;
+            applyModifier(modifier);
+          }
+        });
+        modifiers = modifiers.filter((modifier) => !modifier.caught && modifier.y < 370);
+
+        if (ball.y - ball.radius > 360) {
+          lives -= 1;
+          if (lives <= 0) {
+            const previousScore = score;
+            reset();
+            updateStatus(`Game over at ${previousScore} blocks—instant fresh board.`);
+          } else {
+            resetBall();
+            updateStatus("Ball lost. Back in play!");
+          }
+        }
+
+        if (blocks.every((block) => !block.alive)) {
+          won = true;
+          playQuestCompleteSound();
+          game.setStatus("Board cleared! Brick-break mission complete.");
+        }
+      }
+
+      function draw() {
+        const context = game.context;
+        const gradient = context.createLinearGradient(0, 0, 0, 360);
+        gradient.addColorStop(0, "#11172b");
+        gradient.addColorStop(1, "#070a13");
+        context.fillStyle = gradient;
+        context.fillRect(0, 0, 480, 360);
+
+        blocks.forEach((block) => {
+          if (!block.alive) return;
+          context.fillStyle = block.color;
+          context.fillRect(block.x, block.y, block.width, block.height);
+          context.fillStyle = "rgba(255,255,255,.28)";
+          context.fillRect(block.x, block.y, block.width, 2);
+        });
+
+        modifiers.forEach((modifier) => {
+          context.fillStyle = modifier.type === "expand" ? "#2ee9d1" : "#ff6d8a";
+          context.beginPath();
+          context.arc(modifier.x, modifier.y, 8, 0, Math.PI * 2);
+          context.fill();
+          context.fillStyle = "#081014";
+          context.font = "700 11px sans-serif";
+          context.textAlign = "center";
+          context.fillText("↔", modifier.x, modifier.y + 4);
+        });
+
+        context.fillStyle = "#9d6cff";
+        context.shadowColor = "#9d6cff";
+        context.shadowBlur = 10;
+        context.fillRect(paddle.x, paddle.y, paddle.width, paddle.height);
+        context.shadowBlur = 0;
+        context.fillStyle = "#f5fbff";
+        context.beginPath();
+        context.arc(ball.x, ball.y, ball.radius, 0, Math.PI * 2);
+        context.fill();
+
+        if (won) {
+          context.fillStyle = "rgba(5, 7, 13, .78)";
+          context.fillRect(0, 147, 480, 66);
+          context.fillStyle = "#2ee9d1";
+          context.font = "700 20px Space Grotesk, sans-serif";
+          context.textAlign = "center";
+          context.fillText("ALL BLOCKS CLEARED!", 240, 185);
+        }
+      }
+
+      const pointerMove = (event) => {
+        const rect = game.canvas.getBoundingClientRect();
+        const pointerX = ((event.clientX - rect.left) / rect.width) * 480;
+        paddle.x = Math.max(0, Math.min(480 - paddle.width, pointerX - paddle.width / 2));
+      };
+      game.canvas.addEventListener("pointermove", pointerMove);
+
+      return {
+        reset,
+        update,
+        draw,
+        destroy: () => game.canvas.removeEventListener("pointermove", pointerMove),
+        getState: () => ({
+          paddle: { ...paddle },
+          ball: { ...ball },
+          blocksRemaining: blocks.filter((block) => block.alive).length,
+          modifiers: modifiers.map((modifier) => ({ ...modifier })),
+          lives,
+          score,
+          won,
+        }),
+        spawnModifier(type, x = paddle.x + paddle.width / 2, y = paddle.y) {
+          modifiers.push({ x, y, vy: 0, type });
+        },
+        clearBlocks() {
+          blocks.forEach((block) => {
+            block.alive = false;
+          });
+        },
+      };
+    },
+  });
 }
 
 function updateTimerDisplay() {
