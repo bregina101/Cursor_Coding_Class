@@ -145,6 +145,7 @@ let state = {
   level: 1,
   highestLevelReached: 1,
   tokens: 0,
+  testingGrantClaimed: false,
   purchasedThemes: [DEFAULT_THEME],
   purchasedGames: [],
   totalQuests: 0,
@@ -512,6 +513,7 @@ function saveState() {
       highestLevelReached: state.highestLevelReached,
       totalXp: state.totalXp,
       tokens: state.tokens,
+      testingGrantClaimed: state.testingGrantClaimed,
       purchasedThemes: getOwnedThemeIds(),
       purchasedGames: state.purchasedGames.filter((gameId) => GAMES[gameId]),
       totalQuests: state.totalQuests,
@@ -771,6 +773,7 @@ function loadState() {
         toNonNegativeInteger(saved.highestLevelReached, level),
       ),
       tokens: toNonNegativeInteger(saved.tokens),
+      testingGrantClaimed: saved.testingGrantClaimed === true,
       purchasedThemes: [...purchasedThemes],
       purchasedGames: [...purchasedGames],
       totalQuests: hasCurrentLevelData ? toNonNegativeInteger(saved.totalQuests) : 0,
@@ -802,6 +805,15 @@ function loadState() {
   } catch {
     removeStorage(STORAGE_KEY);
   }
+}
+
+function grantTestingTokens() {
+  if (state.testingGrantClaimed) return;
+
+  state.tokens += 100;
+  state.testingGrantClaimed = true;
+  saveState();
+  showToast("Testing bonus unlocked: +100 tokens");
 }
 
 questForm.addEventListener("submit", (event) => {
@@ -2166,6 +2178,7 @@ document.querySelector(".eyebrow").textContent = new Intl.DateTimeFormat("en-US"
 }).format(new Date());
 
 loadState();
+grantTestingTokens();
 loadTheme();
 activateQuestTab(activeQuestList.id);
 activateStoreTab("theme-store-panel");
